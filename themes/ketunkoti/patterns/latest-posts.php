@@ -4,7 +4,7 @@
  * Slug: ketunkoti/latest-posts
  * Categories: query, posts
  * Viewport width: 1400
- * Description: The four newest articles as a text list: publish date in its own column, title and an arrow. A link to all articles sits next to the heading.
+ * Description: The four newest articles as a list: publish date in its own column, title and featured image. A link to all articles sits next to the heading.
  *
  * @package Ketunkoti
  */
@@ -33,7 +33,7 @@
 
 					<!-- wp:post-title {"level":3,"isLink":true,"fontSize":"large","fontFamily":"cormorant-garamond","style":{"layout":{"selfStretch":"fill","flexSize":null},"typography":{"lineHeight":"1.15"},"elements":{"link":{"color":{"text":"var:preset|color|contrast"},"typography":{"textDecoration":"none"}}}}} /-->
 
-					<!-- wp:icon {"icon":"core/arrow-right","textColor":"accent-2","style":{"dimensions":{"width":"1.5rem"}}} /-->
+					<!-- wp:post-featured-image {"aspectRatio":"16/9","sizeSlug":"medium_large","style":{"layout":{"selfStretch":"fixed","flexSize":"20rem"},"border":{"radius":"8px"},"spacing":{"margin":{"top":"0","bottom":"0"}}}} /-->
 				</div>
 			<!-- /wp:group -->
 		<!-- /wp:post-template -->
