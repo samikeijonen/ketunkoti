@@ -9,6 +9,31 @@
 	"description": "Numeroidut vaiheet pystyviivan varrella, esimerkiksi \"Näin kauppa etenee\". Viiva täyttyy vierittäessä.",
 	"keywords": [ "timeline", "aikajana", "vaiheet", "prosessi" ],
 	"textdomain": "ketunkoti-blocks",
+	"example": {
+		"innerBlocks": [
+			{
+				"name": "ketunkoti/timeline-item",
+				"innerBlocks": [
+					{ "name": "core/heading", "attributes": { "level": 3, "content": "Ensimmäinen vaihe" } },
+					{ "name": "core/paragraph", "attributes": { "content": "Lyhyt kuvaus siitä, mitä tässä vaiheessa tapahtuu." } }
+				]
+			},
+			{
+				"name": "ketunkoti/timeline-item",
+				"innerBlocks": [
+					{ "name": "core/heading", "attributes": { "level": 3, "content": "Toinen vaihe" } },
+					{ "name": "core/paragraph", "attributes": { "content": "Seuraava askel ja mitä siihen tarvitaan." } }
+				]
+			},
+			{
+				"name": "ketunkoti/timeline-item",
+				"innerBlocks": [
+					{ "name": "core/heading", "attributes": { "level": 3, "content": "Kolmas vaihe" } },
+					{ "name": "core/paragraph", "attributes": { "content": "Viimeinen vaihe, ja asia on valmis." } }
+				]
+			}
+		]
+	},
 	"allowedBlocks": [ "ketunkoti/timeline-item" ],
 	"supports": {
 		"html": false,

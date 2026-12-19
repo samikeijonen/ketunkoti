@@ -8,7 +8,7 @@
 
 import { Disabled } from '@wordpress/components';
 import { useBlockProps } from '@wordpress/block-editor';
-import ServerSideRender from '@wordpress/server-side-render';
+import { ServerSideRender } from '@wordpress/server-side-render';
 
 /**
  * Renders the block in the editor.
