@@ -67,21 +67,30 @@ function calculate_portfolio_apartment( array $fields ): array {
  * rent minus charges per month (Sami, 2026-12-19): all debt is company loan,
  * whose payments are inside the charges, so no loan payment is subtracted.
  *
+ * Charges are split into hoitovastike (maintenance) and pääomavastike
+ * (capital); the operating cash flow is rent minus maintenance charges. When
+ * any apartment's split is unknown (only a legacy total), the maintenance and
+ * capital totals and the operating cash flow are null, never a partial sum;
+ * charges and cash flow stay complete.
+ *
  * @param array<int, array<string, mixed>> $apartments List of apartment field arrays.
- * @return array{count: int, free_collateral: float, debts: float, net_worth: float, value: float, rent: float, charges: float, debt_free_price: float, cash_flow: float, leverage: float|null}
+ * @return array{count: int, free_collateral: float, debts: float, net_worth: float, value: float, rent: float, charges: float, maintenance_charges: float|null, capital_charges: float|null, debt_free_price: float, cash_flow: float, operating_cash_flow: float|null, leverage: float|null}
  */
 function calculate_portfolio_totals( array $apartments ): array {
 	$totals = [
-		'count'           => count( $apartments ),
-		'free_collateral' => 0.0,
-		'debts'           => 0.0,
-		'net_worth'       => 0.0,
-		'value'           => 0.0,
-		'rent'            => 0.0,
-		'charges'         => 0.0,
-		'debt_free_price' => 0.0,
-		'cash_flow'       => 0.0,
-		'leverage'        => null,
+		'count'               => count( $apartments ),
+		'free_collateral'     => 0.0,
+		'debts'               => 0.0,
+		'net_worth'           => 0.0,
+		'value'               => 0.0,
+		'rent'                => 0.0,
+		'charges'             => 0.0,
+		'maintenance_charges' => 0.0,
+		'capital_charges'     => 0.0,
+		'debt_free_price'     => 0.0,
+		'cash_flow'           => 0.0,
+		'operating_cash_flow' => 0.0,
+		'leverage'            => null,
 	];
 
 	foreach ( $apartments as $fields ) {
@@ -92,17 +101,44 @@ function calculate_portfolio_totals( array $apartments ): array {
 		$totals['net_worth']       += $apartment['net_value'];
 		$totals['value']           += (float) ( $fields['portfolio_estimated_value'] ?? 0 );
 		$totals['rent']            += (float) ( $fields['portfolio_rent'] ?? 0 );
-		$totals['charges']         += (float) ( $fields['portfolio_charges'] ?? 0 );
+		$totals['charges']         += get_portfolio_apartment_charges( $fields ) ?? 0.0;
 		$totals['debt_free_price'] += (float) ( $fields['portfolio_debt_free_price'] ?? 0 );
+
+		if ( null === $totals['maintenance_charges'] || ! is_portfolio_charge_split_known( $fields ) ) {
+			$totals['maintenance_charges'] = null;
+			$totals['capital_charges']     = null;
+			continue;
+		}
+
+		$totals['maintenance_charges'] += (float) ( $fields['portfolio_maintenance_charge'] ?? 0 );
+		$totals['capital_charges']     += (float) ( $fields['portfolio_capital_charge'] ?? 0 );
 	}
 
-	$totals['cash_flow'] = $totals['rent'] - $totals['charges'];
+	$totals['cash_flow']           = $totals['rent'] - $totals['charges'];
+	$totals['operating_cash_flow'] = null === $totals['maintenance_charges'] ? null : $totals['rent'] - $totals['maintenance_charges'];
 
 	if ( $totals['value'] > 0 ) {
 		$totals['leverage'] = $totals['debts'] / $totals['value'];
 	}
 
 	return $totals;
+}
+
+/**
+ * Reads the monthly cash flow before the capital charge from stored totals.
+ *
+ * Never derived: totals stored before the charge split have no split to
+ * derive it from, so a missing or non-numeric figure gives null.
+ *
+ * @param mixed $totals Stored totals array; anything else gives null.
+ * @return float|null Rent minus maintenance charges per month, or null when unknown.
+ */
+function get_portfolio_operating_cash_flow( $totals ): ?float {
+	if ( ! is_array( $totals ) || ! isset( $totals['operating_cash_flow'] ) || ! is_numeric( $totals['operating_cash_flow'] ) ) {
+		return null;
+	}
+
+	return (float) $totals['operating_cash_flow'];
 }
 
 /**
