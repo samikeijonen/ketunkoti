@@ -583,6 +583,15 @@ preg_match( '/2026-04<\/th>(.*?)<\/tr>/s', $cash_html, $cash_old_row );
 check( 'history derives cash flow', true, str_contains( $cash_old_row[1] ?? '', "<td>\u{2212}200\u{00A0}€</td>" ) );
 preg_match( '/2026-05<\/th>(.*?)<\/tr>/s', $cash_html, $cash_new_row );
 check( 'history cash flow change', true, str_contains( $cash_new_row[1] ?? '', "\u{2212}150\u{00A0}€ <span class=\"ketunkoti-portfolio-change\">(+50\u{00A0}€)</span>" ) );
+check( 'history has operating cash flow column before cash flow', true, str_contains( $cash_html, '<th scope="col">Kassavirta ennen pääomavastiketta / kk</th><th scope="col">Kassavirta / kk</th>' ) );
+check( 'history old month operating dash', true, str_ends_with( $cash_old_row[1] ?? '', "<td>–</td><td>\u{2212}200\u{00A0}€</td>" ) );
+$op_old                                    = make_history_snapshot( '2026-04', 100000.0, 0.3 );
+$op_old['combined']['operating_cash_flow'] = 400.0;
+$op_new                                    = make_history_snapshot( '2026-05', 100000.0, 0.3 );
+$op_new['combined']['operating_cash_flow'] = 450.0;
+$op_html                                   = get_portfolio_history_html( [ $op_old, $op_new ] );
+preg_match( '/2026-05<\/th>(.*?)<\/tr>/s', $op_html, $op_new_row );
+check( 'history operating cash flow change', true, str_contains( $op_new_row[1] ?? '', "450\u{00A0}€ <span class=\"ketunkoti-portfolio-change\">(+50\u{00A0}€)</span>" ) );
 preg_match( '/2026-07<\/th>(.*?)<\/tr>/s', $partial_html, $no_cash_row );
 check( 'history cash flow dash without rent', true, str_ends_with( $no_cash_row[1] ?? '', '<td>–</td>' ) );
 

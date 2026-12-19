@@ -690,6 +690,8 @@ check( 'type groups of one owner', [ 'Grouptype A', 'Ei tyyppiä' ], wp_list_plu
 $summary_html = get_portfolio_summary_html( $ot );
 check( 'summary has cash flow column', true, str_contains( $summary_html, '<th scope="col">Kassavirta / kk</th>' ) );
 check( 'summary combined cash flow cell', true, str_contains( $summary_html, "<td>\u{2212}300\u{00A0}€</td></tr></tbody>" ) );
+check( 'summary split columns in order', true, str_contains( $summary_html, '<th scope="col">Kassavirta ennen pääomavastiketta / kk</th><th scope="col">Pääomavastike / kk</th><th scope="col">Kassavirta / kk</th></tr>' ) );
+check( 'summary unknown split shows dashes', true, str_contains( $summary_html, "<td>–</td><td>–</td><td>\u{2212}300\u{00A0}€</td></tr></tbody>" ) );
 $type_html = get_portfolio_summary_html( $ot, 'type_groups' );
 check( 'type summary caption', true, str_contains( $type_html, '>Asuntotyypeittäin</caption>' ) );
 check( 'type summary row header label', true, str_contains( $type_html, '<span class="screen-reader-text">Asuntotyyppi</span>' ) );
@@ -697,6 +699,11 @@ check( 'type summary lists types', true, str_contains( $type_html, '<th scope="r
 check( 'type summary caption ids differ', false, str_contains( $type_html, 'ketunkoti-portfolio-caption-summary"' ) );
 
 $full_html = get_portfolio_overview_html( $ot );
+check( 'apartment table has split columns', true, str_contains( $full_html, '<th scope="col">Hoitovastike</th><th scope="col">Pääomavastike</th>' ) );
+check( 'apartment table drops Vastikkeet', false, str_contains( $full_html, '<th scope="col">Vastikkeet</th>' ) );
+preg_match( '#<tfoot>(.*?)</tfoot>#s', $full_html, $group_foot );
+check( 'group total row matches the columns', 17, substr_count( $group_foot[1] ?? '', '<td' ) );
+check( 'group total row unknown split dashes', true, str_contains( $group_foot[1] ?? '', '<td>–</td><td>–</td>' ) );
 $first_end = (int) strpos( $full_html, '</table>' );
 check( 'type table right after the summary', true, false !== $first_end && 1 === preg_match( '#^</table></div><div[^>]*><table[^>]*><caption[^>]*>Asuntotyypeittäin</caption>#', substr( $full_html, $first_end ) ) );
 
