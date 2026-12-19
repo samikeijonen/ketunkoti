@@ -161,6 +161,29 @@ $split_upd = $update_ability->execute(
 );
 check( 'capital charge saved', 340.0, $split_upd['fields']['portfolio_capital_charge'] ?? null );
 check( 'maintenance charge saved', 210.5, $split_upd['fields']['portfolio_maintenance_charge'] ?? null );
+// The deleted legacy total is logged, so the write is never invisible.
+update_post_meta( $new['id'], 'portfolio_charges', '500' );
+delete_post_meta( $new['id'], 'portfolio_maintenance_charge' );
+delete_post_meta( $new['id'], 'portfolio_capital_charge' );
+$update_ability->execute(
+	[
+		'id'     => $new['id'],
+		'fields' => [ 'portfolio_maintenance_charge' => 200 ],
+	]
+);
+$split_log  = (array) get_post_meta( $new['id'], '_ketunkoti_ai_portfolio_log', true );
+$split_last = end( $split_log );
+check( 'log has old total before split', 500.0, $split_last['before']['portfolio_charges'] ?? null );
+check( 'log has new total after split', 200.0, $split_last['after']['portfolio_charges'] ?? null );
+$update_ability->execute(
+	[
+		'id'     => $new['id'],
+		'fields' => [
+			'portfolio_maintenance_charge' => '210,50',
+			'portfolio_capital_charge'     => 340,
+		],
+	]
+);
 check(
 	'old total refused',
 	true,

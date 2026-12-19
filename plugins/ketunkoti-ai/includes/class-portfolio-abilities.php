@@ -500,6 +500,13 @@ final class Portfolio_Abilities {
 		}
 
 		\Ketunkoti\write_portfolio_fields( $post_id, $values );
+
+		// A split value replaces the legacy total, so the total charges change too: log them.
+		if ( array_intersect_key( $values, array_flip( [ 'portfolio_maintenance_charge', 'portfolio_capital_charge' ] ) ) ) {
+			$before['portfolio_charges'] = $stored['portfolio_charges'] ?? null;
+			$after['portfolio_charges']  = \Ketunkoti\get_portfolio_field_values( $post_id )['portfolio_charges'] ?? null;
+		}
+
 		self::log_write( $post_id, $before, $after );
 
 		return self::result( $post_id, array_keys( $values ) );

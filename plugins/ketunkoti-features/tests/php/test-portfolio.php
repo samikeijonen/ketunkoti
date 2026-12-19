@@ -733,6 +733,15 @@ write_portfolio_fields(
 $cleared = get_portfolio_field_values( $legacy_id );
 check( 'cleared split gives no charges', [ true, null ], [ array_key_exists( 'portfolio_charges', $cleared ), $cleared['portfolio_charges'] ?? null ] );
 
+// The meta box shows a legacy total that still waits for its split.
+$hint_id = create_test_portfolio( 'Legacy hint' );
+update_post_meta( $hint_id, 'portfolio_charges', '1234.5' );
+ob_start();
+render_portfolio_meta_box( get_post( $hint_id ) );
+$hint_html = (string) ob_get_clean();
+check( 'legacy total shown in meta box', true, str_contains( $hint_html, "Vanha vastikkeet yhteensä: 1\u{00A0}235\u{00A0}€" ) );
+check( 'legacy note described by', true, str_contains( $hint_html, 'aria-describedby="portfolio_maintenance_charge-legacy"' ) && str_contains( $hint_html, 'id="portfolio_maintenance_charge-legacy"' ) );
+
 $split_id = create_test_portfolio( 'Split charges' );
 write_portfolio_fields(
 	$split_id,
@@ -742,6 +751,9 @@ write_portfolio_fields(
 	]
 );
 check( 'split charges summed', 450.0, get_portfolio_field_values( $split_id )['portfolio_charges'] ?? null );
+ob_start();
+render_portfolio_meta_box( get_post( $split_id ) );
+check( 'no legacy note once split', false, str_contains( (string) ob_get_clean(), 'Vanha vastikkeet yhteensä' ) );
 
 // Teardown.
 teardown_test_data();
