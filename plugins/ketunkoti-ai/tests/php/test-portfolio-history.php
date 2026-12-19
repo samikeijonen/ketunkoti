@@ -147,6 +147,11 @@ update_post_meta( $v1_id, 'portfolio_snapshot_data', $v1_data );
 $v1_month = $history->execute( [ 'to' => '2026-10' ] )[0] ?? [];
 check( 'old month combined gets cash flow', -300.0, $v1_month['combined']['cash_flow'] ?? null );
 check( 'old month group gets cash flow key', true, array_key_exists( 'cash_flow', $v1_month['groups'][0]['totals'] ?? [] ) );
+unset( $v1_data['combined']['operating_cash_flow'], $v1_data['groups'][0]['totals']['operating_cash_flow'] );
+update_post_meta( $v1_id, 'portfolio_snapshot_data', $v1_data );
+$v1_month = $history->execute( [ 'to' => '2026-10' ] )[0] ?? [];
+check( 'old month operating cash flow null', [ true, null ], [ array_key_exists( 'operating_cash_flow', $v1_month['combined'] ?? [] ), $v1_month['combined']['operating_cash_flow'] ?? null ] );
+check( 'old month group operating cash flow null', [ true, null ], [ array_key_exists( 'operating_cash_flow', $v1_month['groups'][0]['totals'] ?? [] ), $v1_month['groups'][0]['totals']['operating_cash_flow'] ?? null ] );
 
 // Apartment types: every month saved now has type groups; an owner filter leaves them out.
 check( 'months carry type groups', true, is_array( $r[0]['type_groups'] ?? null ) );
