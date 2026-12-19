@@ -230,6 +230,9 @@ wp_set_object_terms( $apartment_id, [ (int) $owner_term['term_id'] ], 'portfolio
 wp_set_object_terms( $apartment_id, [ (int) $type_term['term_id'] ], 'portfolio-type' );
 update_post_meta( $apartment_id, 'portfolio_address', 'Testikatu 1' );
 update_post_meta( $apartment_id, 'portfolio_estimated_value', 200000 );
+update_post_meta( $apartment_id, 'portfolio_rent', 900 );
+update_post_meta( $apartment_id, 'portfolio_maintenance_charge', 250 );
+update_post_meta( $apartment_id, 'portfolio_capital_charge', 400 );
 update_post_meta( $apartment_id, 'portfolio_company_loan', 20000 );
 update_post_meta( $apartment_id, 'portfolio_bank_loan', 30000 );
 
@@ -261,7 +264,7 @@ check( 'month helsinki next', '2026-12', get_portfolio_snapshot_month( $ts_dec )
 
 // Checks: the builder.
 $data = build_portfolio_snapshot_data( 'manual', $ts_nov );
-check( 'data version', 2, $data['version'] );
+check( 'data version', 3, $data['version'] );
 check( 'data month', '2026-11', $data['month'] );
 check( 'data trigger', 'manual', $data['trigger'] );
 check( 'taken_at is ISO 8601 UTC', '2026-11-30T21:59:00+00:00', $data['taken_at'] );
@@ -282,6 +285,8 @@ check( 'no address stored', false, array_key_exists( 'portfolio_address', $count
 check( 'no area, year or floor stored', false, array_key_exists( 'area', $counted_row ) || array_key_exists( 'year_built', $counted_row ) || array_key_exists( 'floor', $counted_row ) );
 check( 'owner name stored', 'Snapshot test owner', $counted_row['owner'] );
 check( 'type stored', 'Snapshot test type', $counted_row['type'] );
+check( 'charge split stored', [ 250.0, 400.0, 650.0 ], [ $counted_row['maintenance_charge'] ?? null, $counted_row['capital_charge'] ?? null, $counted_row['charges'] ?? null ] );
+check( 'combined operating cash flow stored', 650.0, $data['combined']['operating_cash_flow'] ?? null );
 check( 'draft type label', 'Ei tyyppiä', $rows[ $draft_id ]['type'] );
 check( 'counted flag', true, $counted_row['counted'] );
 check( 'counted debts', 50000.0, $counted_row['debts'] );
@@ -855,15 +860,18 @@ $public_dec['groups']      = [
 	[
 		'name'   => 'Owner A',
 		'totals' => [
-			'count'           => 1,
-			'value'           => 310000.0,
-			'debts'           => 100000.0,
-			'net_worth'       => 210000.0,
-			'free_collateral' => 5000.5,
-			'leverage'        => 0.4,
-			'rent'            => 900.0,
-			'charges'         => 200.0,
-			'debt_free_price' => 250000.0,
+			'count'               => 1,
+			'value'               => 310000.0,
+			'debts'               => 100000.0,
+			'net_worth'           => 210000.0,
+			'free_collateral'     => 5000.5,
+			'leverage'            => 0.4,
+			'rent'                => 900.0,
+			'charges'             => 200.0,
+			'maintenance_charges' => 150.0,
+			'capital_charges'     => 50.0,
+			'operating_cash_flow' => 750.0,
+			'debt_free_price'     => 250000.0,
 		],
 	],
 	[
@@ -899,7 +907,10 @@ $public_dec_id = insert_public_test_snapshot( $public_dec );
 $public = get_portfolio_public_summary();
 check( 'public summary newest month', '2026-12', $public['month'] ?? null );
 check( 'public summary top keys', [ 'month', 'taken_at', 'groups', 'type_groups', 'combined' ], array_keys( (array) $public ) );
-check( 'public totals keys', [ 'count', 'debts', 'net_worth', 'value', 'leverage', 'cash_flow' ], array_keys( $public['combined'] ?? [] ) );
+check( 'public totals keys', [ 'count', 'debts', 'net_worth', 'value', 'leverage', 'cash_flow', 'operating_cash_flow' ], array_keys( $public['combined'] ?? [] ) );
+check( 'public operating cash flow', 750.0, $public['groups'][0]['totals']['operating_cash_flow'] ?? null );
+check( 'public operating cash flow null for old totals', true, array_key_exists( 'operating_cash_flow', $public['type_groups'][0]['totals'] ?? [] ) && null === $public['type_groups'][0]['totals']['operating_cash_flow'] );
+check( 'public no charge split', false, str_contains( (string) wp_json_encode( $public ), 'maintenance' ) || str_contains( (string) wp_json_encode( $public ), 'capital' ) );
 check( 'public type groups skip malformed', [ 'Type A' ], wp_list_pluck( $public['type_groups'] ?? [], 'name' ) );
 check( 'public type group cash flow derived', -300.0, $public['type_groups'][0]['totals']['cash_flow'] ?? null );
 check( 'public owner cash flow derived', 700.0, $public['groups'][0]['totals']['cash_flow'] ?? null );
