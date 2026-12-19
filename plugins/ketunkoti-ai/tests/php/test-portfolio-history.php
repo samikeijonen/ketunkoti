@@ -137,6 +137,17 @@ check( 'slug maps to current name', 1, $by_slug[1]['combined']['count'] ?? null 
 
 check( 'unknown owner', 'ketunkoti_ai_unknown_owner', code( $history->execute( [ 'owner' => 'Ei ole' ] ) ) );
 
+// Cash flow: added to totals stored before it existed, derived from rent and charges.
+$v1_id   = (int) $snapshot_ids[0];
+$v1_data = get_post_meta( $v1_id, 'portfolio_snapshot_data', true );
+unset( $v1_data['combined']['cash_flow'], $v1_data['groups'][0]['totals']['cash_flow'] );
+$v1_data['combined']['rent']    = 1000.0;
+$v1_data['combined']['charges'] = 1300.0;
+update_post_meta( $v1_id, 'portfolio_snapshot_data', $v1_data );
+$v1_month = $history->execute( [ 'to' => '2026-10' ] )[0] ?? [];
+check( 'old month combined gets cash flow', -300.0, $v1_month['combined']['cash_flow'] ?? null );
+check( 'old month group gets cash flow key', true, array_key_exists( 'cash_flow', $v1_month['groups'][0]['totals'] ?? [] ) );
+
 // Apartment types: every month saved now has type groups; an owner filter leaves them out.
 check( 'months carry type groups', true, is_array( $r[0]['type_groups'] ?? null ) );
 check( 'type groups hold the counted apartments', 2, array_sum( array_map( static fn( $g ) => (int) ( $g['totals']['count'] ?? 0 ), $r[0]['type_groups'] ?? [] ) ) );

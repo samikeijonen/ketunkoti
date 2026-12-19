@@ -112,6 +112,8 @@ check( 'custom caption escaped', true, str_contains( get_portfolio_summary_table
 check( 'empty caption falls back to default', true, str_contains( get_portfolio_summary_table_html( $summary, 'cap-5', '  ' ), '<caption id="cap-5">Salkun yhteenveto <span' ) );
 
 $type_html = get_portfolio_summary_table_html( $summary, 'cap-6', '', 'type' );
+check( 'type table default caption', true, str_contains( $type_html, '<caption id="cap-6">Asuntotyypeittäin <span' ) );
+check( 'type table custom caption wins', true, str_contains( get_portfolio_summary_table_html( $summary, 'cap-9', 'Tyypit', 'type' ), '<caption id="cap-9">Tyypit <span' ) );
 check( 'type table lists types', true, str_contains( $type_html, '<th scope="row">Type One</th>' ) );
 check( 'type table has no owners', false, str_contains( $type_html, 'Owner B' ) );
 check( 'type table keeps total row', true, str_contains( $type_html, '<th scope="row">Yhteensä</th>' ) );
@@ -198,6 +200,7 @@ check( 'block caption attribute', true, (bool) preg_match( '/<caption id="[^"]+"
 check( 'block default caption', true, (bool) preg_match( '/<caption id="[^"]+">Salkun yhteenveto </', $rendered ) );
 
 $by_type = do_blocks( '<!-- wp:ketunkoti/portfolio-summary {"groupBy":"type"} /-->' );
+check( 'block type default caption', true, (bool) preg_match( '/<caption id="[^"]+">Asuntotyypeittäin </', $by_type ) );
 check( 'block groups by type', true, str_contains( $by_type, '<th scope="row">Type Kaksio</th>' ) && ! str_contains( $by_type, 'Owner A' ) );
 $bad_group = do_blocks( '<!-- wp:ketunkoti/portfolio-summary {"groupBy":"floor"} /-->' );
 check( 'unknown groupBy falls back to owner', true, str_contains( $bad_group, '<th scope="row">Owner A</th>' ) );

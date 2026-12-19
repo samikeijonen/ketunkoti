@@ -13,7 +13,7 @@
 	"attributes": {
 		"caption": {
 			"type": "string",
-			"default": "Salkun yhteenveto"
+			"default": ""
 		},
 		"groupBy": {
 			"type": "string",

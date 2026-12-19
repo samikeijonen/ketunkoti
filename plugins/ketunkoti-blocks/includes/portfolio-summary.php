@@ -26,8 +26,9 @@ if ( ! defined( 'ABSPATH' ) ) {
  *
  * @param array<string, mixed> $summary    Public summary: `taken_at`, `groups` and `type_groups` (name + totals) and `combined`.
  * @param string               $caption_id Unique ID of the caption, which labels the scroll region.
- * @param string               $caption    Caption text (plain text). Empty falls back to "Salkun yhteenveto",
- *                                         so the table and its region always have a name.
+ * @param string               $caption    Caption text (plain text). Empty falls back to "Salkun yhteenveto", or
+ *                                         "Asuntotyypeittäin" for the type grouping, so the table and its region
+ *                                         always have a name and two tables on one page do not share it.
  * @param string               $group_by   `type` lists the apartment type groups; anything else the owner groups.
  * @return string Escaped HTML, or an empty string for `type` when the snapshot has no type groups.
  */
@@ -44,7 +45,7 @@ function get_portfolio_summary_table_html( array $summary, string $caption_id, s
 	}
 
 	if ( '' === $caption ) {
-		$caption = __( 'Salkun yhteenveto', 'ketunkoti-blocks' );
+		$caption = $by_type ? __( 'Asuntotyypeittäin', 'ketunkoti-blocks' ) : __( 'Salkun yhteenveto', 'ketunkoti-blocks' );
 	}
 
 	foreach ( $groups as $group ) {

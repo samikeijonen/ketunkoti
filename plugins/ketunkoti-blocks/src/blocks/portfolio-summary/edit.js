@@ -72,7 +72,7 @@ export default function Edit( { name, attributes, setAttributes } ) {
 						__next40pxDefaultSize
 						label={ __( 'Taulukon otsikko', 'ketunkoti-blocks' ) }
 						help={ __(
-							'Tyhjänä otsikko on "Salkun yhteenveto".',
+							'Tyhjänä otsikko on "Salkun yhteenveto" tai asuntotyypeittäin ryhmiteltynä "Asuntotyypeittäin".',
 							'ketunkoti-blocks'
 						) }
 						value={ attributes.caption }

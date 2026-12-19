@@ -279,13 +279,13 @@ final class Portfolio_Abilities {
 				'month'    => $snapshot['month'],
 				'taken_at' => $snapshot['taken_at'] ?? '',
 				'trigger'  => $snapshot['trigger'] ?? '',
-				'combined' => $combined,
-				'groups'   => $groups,
+				'combined' => self::with_cash_flow( $combined ),
+				'groups'   => self::groups_with_cash_flow( $groups ),
 			];
 
 			// Type groups cover the whole portfolio, so they are left out of one owner's history.
 			if ( null === $owner && isset( $snapshot['type_groups'] ) && is_array( $snapshot['type_groups'] ) ) {
-				$row['type_groups'] = $snapshot['type_groups'];
+				$row['type_groups'] = self::groups_with_cash_flow( $snapshot['type_groups'] );
 			}
 
 			if ( $include_apartments ) {
@@ -552,6 +552,42 @@ final class Portfolio_Abilities {
 		$terms = get_the_terms( $post_id, \Ketunkoti\PORTFOLIO_OWNER_TAXONOMY );
 
 		return ( is_array( $terms ) && $terms ) ? $terms[0]->name : '';
+	}
+
+	/**
+	 * Adds the monthly cash flow to stored totals that were saved before it existed.
+	 *
+	 * Derived from the stored rent and charges, null when either is missing.
+	 * An older features plugin without the helper leaves the totals as stored.
+	 *
+	 * @param mixed $totals Stored totals.
+	 * @return mixed The totals with `cash_flow`, or the input when it is not an array.
+	 */
+	private static function with_cash_flow( $totals ) {
+		if ( ! is_array( $totals ) || ! function_exists( 'Ketunkoti\get_portfolio_cash_flow' ) ) {
+			return $totals;
+		}
+
+		$totals['cash_flow'] = \Ketunkoti\get_portfolio_cash_flow( $totals );
+
+		return $totals;
+	}
+
+	/**
+	 * Adds the cash flow to the totals of each stored group.
+	 *
+	 * @param array $groups Stored groups (name and totals).
+	 * @return array The groups, malformed ones as stored.
+	 */
+	private static function groups_with_cash_flow( array $groups ): array {
+		foreach ( $groups as &$group ) {
+			if ( is_array( $group ) && isset( $group['totals'] ) ) {
+				$group['totals'] = self::with_cash_flow( $group['totals'] );
+			}
+		}
+		unset( $group );
+
+		return $groups;
 	}
 
 	/**
