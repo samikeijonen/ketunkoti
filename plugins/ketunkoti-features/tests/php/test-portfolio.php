@@ -32,6 +32,7 @@ use function Ketunkoti\save_portfolio_meta_box;
 use function Ketunkoti\set_portfolio_owner;
 use function Ketunkoti\set_portfolio_type;
 use function Ketunkoti\validate_portfolio_fields;
+use function Ketunkoti\write_portfolio_fields;
 
 // Only runnable through WP-CLI, never over HTTP.
 if ( ! defined( 'WP_CLI' ) ) {
@@ -174,7 +175,13 @@ check( 'not in sitemap', false, array_key_exists( 'portfolio', ( new \WP_Sitemap
 check( 'taxonomy closed', false, is_taxonomy_viewable( 'portfolio-owner' ) );
 check( 'taxonomy not in REST', false, get_taxonomy( 'portfolio-owner' )->show_in_rest );
 check( 'fields order first', 'portfolio_address', array_key_first( get_portfolio_fields() ) );
-check( 'field count', 14, count( get_portfolio_fields() ) );
+check( 'field count', 15, count( get_portfolio_fields() ) );
+$charge_fields = get_portfolio_fields();
+check( 'maintenance charge label', 'Hoitovastike (€/kk)', $charge_fields['portfolio_maintenance_charge']['label'] ?? null );
+check( 'capital charge label', 'Pääomavastike (€/kk)', $charge_fields['portfolio_capital_charge']['label'] ?? null );
+check( 'charge fields are numbers', [ 'number', 'number' ], [ $charge_fields['portfolio_maintenance_charge']['type'] ?? null, $charge_fields['portfolio_capital_charge']['type'] ?? null ] );
+check( 'charge fields in the rent group', true, isset( $charge_fields['portfolio_maintenance_charge'], $charge_fields['portfolio_capital_charge'] ) && $charge_fields['portfolio_rent']['group'] === $charge_fields['portfolio_maintenance_charge']['group'] && $charge_fields['portfolio_rent']['group'] === $charge_fields['portfolio_capital_charge']['group'] );
+check( 'Vastikkeet field removed', false, array_key_exists( 'portfolio_charges', $charge_fields ) );
 check( 'year built is integer', 'integer', get_portfolio_fields()['portfolio_year_built']['type'] );
 
 // Checks: capabilities.
@@ -207,11 +214,11 @@ $registered_keys = array_filter(
 	static fn ( $key ) => str_starts_with( $key, 'portfolio_' ),
 	ARRAY_FILTER_USE_KEY
 );
-check( 'all portfolio meta keys registered', 14, count( $registered_keys ) );
+check( 'all portfolio meta keys registered', 15, count( $registered_keys ) );
 check( 'no portfolio meta key in REST', [], array_keys( array_filter( $registered_keys, static fn ( $args ) => ! empty( $args['show_in_rest'] ) ) ) );
 
 // Checks: validation.
-check( 'finnish number', 1285.5, validate_portfolio_fields( [ 'portfolio_charges' => '1 285,50' ] )['portfolio_charges'] );
+check( 'finnish number', 1285.5, validate_portfolio_fields( [ 'portfolio_maintenance_charge' => '1 285,50' ] )['portfolio_maintenance_charge'] ?? null );
 check( 'nbsp thousands', 189000.0, validate_portfolio_fields( [ 'portfolio_estimated_value' => "189\u{00A0}000" ] )['portfolio_estimated_value'] );
 check( 'blank deletes', [ 'portfolio_floor' => null ], validate_portfolio_fields( [ 'portfolio_floor' => '  ' ] ) );
 check( 'negative refused', 'ketunkoti_portfolio_invalid_value', validate_portfolio_fields( [ 'portfolio_bank_loan' => '-5' ] )->get_error_code() );
@@ -692,6 +699,42 @@ check( 'type summary caption ids differ', false, str_contains( $type_html, 'ketu
 $full_html = get_portfolio_overview_html( $ot );
 $first_end = (int) strpos( $full_html, '</table>' );
 check( 'type table right after the summary', true, false !== $first_end && 1 === preg_match( '#^</table></div><div[^>]*><table[^>]*><caption[^>]*>Asuntotyypeittäin</caption>#', substr( $full_html, $first_end ) ) );
+
+// Checks: charge split and the legacy total.
+$legacy_id = create_test_portfolio( 'Legacy charges' );
+update_post_meta( $legacy_id, 'portfolio_charges', '500' );
+check( 'legacy charges read', 500.0, get_portfolio_field_values( $legacy_id )['portfolio_charges'] ?? null );
+write_portfolio_fields(
+	$legacy_id,
+	[
+		'portfolio_rent'               => 700.0,
+		'portfolio_maintenance_charge' => null,
+		'portfolio_capital_charge'     => null,
+	]
+);
+check( 'meta box save without split keeps legacy', '500', get_post_meta( $legacy_id, 'portfolio_charges', true ) );
+write_portfolio_fields( $legacy_id, [ 'portfolio_maintenance_charge' => 300.0 ] );
+check( 'split save removes legacy', '', get_post_meta( $legacy_id, 'portfolio_charges', true ) );
+check( 'one split value is the total', 300.0, get_portfolio_field_values( $legacy_id )['portfolio_charges'] ?? null );
+write_portfolio_fields(
+	$legacy_id,
+	[
+		'portfolio_maintenance_charge' => null,
+		'portfolio_capital_charge'     => null,
+	]
+);
+$cleared = get_portfolio_field_values( $legacy_id );
+check( 'cleared split gives no charges', [ true, null ], [ array_key_exists( 'portfolio_charges', $cleared ), $cleared['portfolio_charges'] ?? null ] );
+
+$split_id = create_test_portfolio( 'Split charges' );
+write_portfolio_fields(
+	$split_id,
+	[
+		'portfolio_maintenance_charge' => 300.0,
+		'portfolio_capital_charge'     => 150.0,
+	]
+);
+check( 'split charges summed', 450.0, get_portfolio_field_values( $split_id )['portfolio_charges'] ?? null );
 
 // Teardown.
 teardown_test_data();

@@ -42,6 +42,13 @@ const PORTFOLIO_TYPE_TAXONOMY = 'portfolio-type';
 const PORTFOLIO_NO_TYPE = 'Ei tyyppiä';
 
 /**
+ * Meta key of the total charges saved before the charges were split into
+ * hoitovastike and pääomavastike (2026-12-19). No longer a field: it is read
+ * as a fallback and deleted once a split value is saved.
+ */
+const PORTFOLIO_LEGACY_CHARGES_KEY = 'portfolio_charges';
+
+/**
  * Post type key of a home listing that an apartment can link to.
  */
 const PORTFOLIO_HOME_POST_TYPE = 'home';
@@ -108,8 +115,13 @@ function get_portfolio_fields(): array {
 			'type'  => 'number',
 			'group' => $rent,
 		],
-		'portfolio_charges'              => [
-			'label' => __( 'Vastikkeet (€/kk)', 'ketunkoti-features' ),
+		'portfolio_maintenance_charge'   => [
+			'label' => __( 'Hoitovastike (€/kk)', 'ketunkoti-features' ),
+			'type'  => 'number',
+			'group' => $rent,
+		],
+		'portfolio_capital_charge'       => [
+			'label' => __( 'Pääomavastike (€/kk)', 'ketunkoti-features' ),
 			'type'  => 'number',
 			'group' => $rent,
 		],
@@ -318,6 +330,11 @@ add_action( 'init', __NAMESPACE__ . '\register_portfolio' );
  * that has never been saved, or is saved empty, is `null`, so the calculator
  * can tell "not entered" from zero.
  *
+ * The result also carries `portfolio_charges`, which is not a field: the
+ * apartment's total charges, derived by `get_portfolio_apartment_charges()`
+ * from the hoitovastike and pääomavastike, or the legacy total saved before
+ * the split existed.
+ *
  * @param int $post_id Portfolio post ID.
  * @return array<string, float|int|string|null> Meta key to typed value.
  */
@@ -338,6 +355,11 @@ function get_portfolio_field_values( int $post_id ): array {
 			default   => (string) $raw,
 		};
 	}
+
+	$legacy = get_post_meta( $post_id, PORTFOLIO_LEGACY_CHARGES_KEY, true );
+
+	$values[ PORTFOLIO_LEGACY_CHARGES_KEY ] = '' === $legacy || false === $legacy || null === $legacy ? null : (float) $legacy;
+	$values[ PORTFOLIO_LEGACY_CHARGES_KEY ] = get_portfolio_apartment_charges( $values );
 
 	return $values;
 }
@@ -488,6 +510,9 @@ function validate_portfolio_fields( array $raw ) {
 /**
  * Writes validated portfolio field values to post meta.
  *
+ * When a hoitovastike or pääomavastike value is saved, the legacy total
+ * charges are deleted, because the split now supersedes them.
+ *
  * @param int                                  $post_id Portfolio post ID.
  * @param array<string, float|int|string|null> $values  Output of `validate_portfolio_fields()`.
  * @return void
@@ -500,6 +525,11 @@ function write_portfolio_fields( int $post_id, array $values ): void {
 		}
 
 		update_post_meta( $post_id, $meta_key, $value );
+	}
+
+	// A saved split supersedes the legacy total; a save that leaves both empty keeps it.
+	if ( null !== ( $values['portfolio_maintenance_charge'] ?? null ) || null !== ( $values['portfolio_capital_charge'] ?? null ) ) {
+		delete_post_meta( $post_id, PORTFOLIO_LEGACY_CHARGES_KEY );
 	}
 }
 

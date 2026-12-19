@@ -17,6 +17,8 @@ namespace Ketunkoti\Tests;
 use function Ketunkoti\calculate_portfolio_apartment;
 use function Ketunkoti\calculate_portfolio_totals;
 use function Ketunkoti\format_portfolio_euros;
+use function Ketunkoti\get_portfolio_apartment_charges;
+use function Ketunkoti\is_portfolio_charge_split_known;
 use function Ketunkoti\get_portfolio_cash_flow;
 use function Ketunkoti\format_portfolio_percent;
 
@@ -134,6 +136,35 @@ check(
 );
 check( 'cash flow null without charges', null, get_portfolio_cash_flow( [ 'rent' => 1000 ] ) );
 check( 'cash flow null for non-array', null, get_portfolio_cash_flow( 'x' ) );
+
+// Charges of one apartment: the split, else the legacy total.
+check( 'charges maintenance only', 300.0, get_portfolio_apartment_charges( [ 'portfolio_maintenance_charge' => 300 ] ) );
+check(
+	'charges zero split wins over legacy',
+	0.0,
+	get_portfolio_apartment_charges(
+		[
+			'portfolio_maintenance_charge' => 0,
+			'portfolio_capital_charge'     => 0,
+			'portfolio_charges'            => 900,
+		]
+	)
+);
+check( 'charges legacy only', 900.0, get_portfolio_apartment_charges( [ 'portfolio_charges' => 900 ] ) );
+check( 'charges nothing', null, get_portfolio_apartment_charges( [] ) );
+check( 'split unknown with legacy only', false, is_portfolio_charge_split_known( [ 'portfolio_charges' => 900 ] ) );
+check( 'split known with legacy 0', true, is_portfolio_charge_split_known( [ 'portfolio_charges' => 0 ] ) );
+check( 'split known with nothing', true, is_portfolio_charge_split_known( [] ) );
+check(
+	'split known with capital and legacy',
+	true,
+	is_portfolio_charge_split_known(
+		[
+			'portfolio_capital_charge' => 150,
+			'portfolio_charges'        => 900,
+		]
+	)
+);
 
 check( 'euros', "1\u{00A0}234\u{00A0}567\u{00A0}€", format_portfolio_euros( 1234567.4 ) );
 check( 'euros negative', "\u{2212}25\u{00A0}€", format_portfolio_euros( -24.57 ) );
