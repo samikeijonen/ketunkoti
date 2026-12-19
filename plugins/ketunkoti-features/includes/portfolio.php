@@ -32,6 +32,16 @@ const PORTFOLIO_OWNER_TAXONOMY = 'portfolio-owner';
 const PORTFOLIO_NO_OWNER = 'Ei omistajaa';
 
 /**
+ * Taxonomy key of the apartment type (Yksiö, Kaksio, ...).
+ */
+const PORTFOLIO_TYPE_TAXONOMY = 'portfolio-type';
+
+/**
+ * Overview label for an apartment that has no type term.
+ */
+const PORTFOLIO_NO_TYPE = 'Ei tyyppiä';
+
+/**
  * Post type key of a home listing that an apartment can link to.
  */
 const PORTFOLIO_HOME_POST_TYPE = 'home';
@@ -94,7 +104,7 @@ function get_portfolio_fields(): array {
 			'group' => $debts,
 		],
 		'portfolio_rent'                 => [
-			'label' => __( 'Vuokra + vesi (€/kk)', 'ketunkoti-features' ),
+			'label' => __( 'Vuokra (€/kk)', 'ketunkoti-features' ),
 			'type'  => 'number',
 			'group' => $rent,
 		],
@@ -235,6 +245,35 @@ function register_portfolio(): void {
 			'labels'             => get_taxonomy_labels(
 				__( 'Omistajat', 'ketunkoti-features' ),
 				__( 'Omistaja', 'ketunkoti-features' )
+			),
+			'hierarchical'       => true,
+			'public'             => false,
+			'publicly_queryable' => false,
+			'show_in_rest'       => false,
+			'show_ui'            => true,
+			'show_admin_column'  => true,
+			'query_var'          => false,
+			'rewrite'            => false,
+			'meta_box_cb'        => false,
+			'show_in_quick_edit' => false,
+			'capabilities'       => [
+				'manage_terms' => 'manage_options',
+				'edit_terms'   => 'manage_options',
+				'delete_terms' => 'manage_options',
+				'assign_terms' => 'manage_options',
+			],
+		]
+	);
+
+	// Same privacy as the owner. Types are created only under Salkku →
+	// Asuntotyypit, never from the apartment form or the abilities.
+	register_taxonomy(
+		PORTFOLIO_TYPE_TAXONOMY,
+		PORTFOLIO_POST_TYPE,
+		[
+			'labels'             => get_taxonomy_labels(
+				__( 'Asuntotyypit', 'ketunkoti-features' ),
+				__( 'Asuntotyyppi', 'ketunkoti-features' )
 			),
 			'hierarchical'       => true,
 			'public'             => false,
@@ -502,4 +541,43 @@ function set_portfolio_owner( int $post_id, string $owner ) {
 	$result = wp_set_object_terms( $post_id, [ $term_id ], PORTFOLIO_OWNER_TAXONOMY );
 
 	return is_wp_error( $result ) ? $result : $term_id;
+}
+
+/**
+ * Sets or clears the one type of an apartment.
+ *
+ * Matches an existing type term by name or slug. Unlike the owner, a type is
+ * never created here: an unknown type is refused and nothing changes, so a
+ * typo cannot start a new type.
+ *
+ * @param int    $post_id Portfolio post ID.
+ * @param string $type    Type name or slug; an empty string clears the type.
+ * @return int|\WP_Error Term ID, 0 when cleared, or an error for an unknown type.
+ */
+function set_portfolio_type( int $post_id, string $type ) {
+	$type = sanitize_text_field( $type );
+
+	if ( '' === $type ) {
+		$result = wp_set_object_terms( $post_id, [], PORTFOLIO_TYPE_TAXONOMY );
+
+		return is_wp_error( $result ) ? $result : 0;
+	}
+
+	$term = get_term_by( 'name', $type, PORTFOLIO_TYPE_TAXONOMY );
+
+	if ( ! $term ) {
+		$term = get_term_by( 'slug', sanitize_title( $type ), PORTFOLIO_TYPE_TAXONOMY );
+	}
+
+	if ( ! $term ) {
+		return new \WP_Error(
+			'ketunkoti_portfolio_unknown_type',
+			/* translators: %s: apartment type given by the user. */
+			sprintf( __( 'Asuntotyyppiä "%s" ei ole. Lisää se ensin kohdassa Salkku → Asuntotyypit.', 'ketunkoti-features' ), $type )
+		);
+	}
+
+	$result = wp_set_object_terms( $post_id, [ (int) $term->term_id ], PORTFOLIO_TYPE_TAXONOMY );
+
+	return is_wp_error( $result ) ? $result : (int) $term->term_id;
 }

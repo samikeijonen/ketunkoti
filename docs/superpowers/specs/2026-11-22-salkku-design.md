@@ -150,7 +150,7 @@ sanitizer), so Finnish input like "1 285,50" works.
 | `portfolio_company_loan_checked` | Yhtiölainan tarkastuspäivä | date | Yhtiölainan tarkastus pvm |
 | `portfolio_bank_loan` | Pankkilainaa | number | Pankkilainaa |
 | `portfolio_used_collateral` | Käytetyt vakuudet | number | Käytetyt vakuudet |
-| `portfolio_rent` | Vuokra + vesi (€/kk) | number | Vuokra + vesi |
+| `portfolio_rent` | Vuokra (€/kk) | number | Vuokra ilman vesimaksua (changed 2026-12-19: water is settled, so it stays out of the figures) |
 | `portfolio_charges` | Vastikkeet (€/kk) | number | Vastikkeet |
 | `portfolio_estimated_value` | Arvioitu arvo | number | Arvioitu arvo |
 | `portfolio_collateral_rate` | Vakuusarvo-% | number, default 75 | (75 % or 80 % inline in formulas) |

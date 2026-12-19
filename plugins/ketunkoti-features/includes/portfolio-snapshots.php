@@ -189,16 +189,18 @@ function get_portfolio_snapshot_month( int $timestamp ): string {
  * @param int                  $id      Apartment post ID.
  * @param string               $title   Raw apartment title.
  * @param string               $owner   Owner name or the no-owner label.
+ * @param string               $type    Apartment type name or the no-type label.
  * @param array<string, mixed> $fields  Typed apartment fields.
  * @param array<string, float> $results Calculated figures.
  * @param bool                 $counted Whether the apartment feeds the totals.
  * @return array<string, mixed> Stored apartment row.
  */
-function build_portfolio_snapshot_apartment( int $id, string $title, string $owner, array $fields, array $results, bool $counted ): array {
+function build_portfolio_snapshot_apartment( int $id, string $title, string $owner, string $type, array $fields, array $results, bool $counted ): array {
 	return [
 		'id'                   => $id,
 		'title'                => $title,
 		'owner'                => $owner,
+		'type'                 => $type,
 		'status'               => (string) get_post_status( $id ),
 		'estimated_value'      => $fields['portfolio_estimated_value'],
 		'company_loan'         => $fields['portfolio_company_loan'],
@@ -227,7 +229,10 @@ function build_portfolio_snapshot_apartment( int $id, string $title, string $own
  *
  * @param string $trigger   What took the snapshot: `cron` or `manual`.
  * @param int    $timestamp Moment the snapshot is taken.
- * @return array<string, mixed> Snapshot data, shape version 1.
+ * Version 2 (2026-12-19) adds each apartment's `type` and the `type_groups`
+ * totals; version 1 snapshots have neither.
+ *
+ * @return array<string, mixed> Snapshot data, shape version 2.
  */
 function build_portfolio_snapshot_data( string $trigger, int $timestamp ): array {
 	$overview   = get_portfolio_overview();
@@ -240,6 +245,7 @@ function build_portfolio_snapshot_data( string $trigger, int $timestamp ): array
 				(int) $apartment['id'],
 				(string) $apartment['title'],
 				(string) $group['name'],
+				(string) $apartment['type'],
 				$apartment['fields'],
 				$apartment['results'],
 				true
@@ -252,6 +258,7 @@ function build_portfolio_snapshot_data( string $trigger, int $timestamp ): array
 				(int) $draft['id'],
 				(string) $draft['title'],
 				(string) $group['name'],
+				(string) $draft['type'],
 				$fields,
 				calculate_portfolio_apartment( $fields ),
 				false
@@ -265,13 +272,14 @@ function build_portfolio_snapshot_data( string $trigger, int $timestamp ): array
 	}
 
 	return [
-		'version'    => 1,
-		'month'      => get_portfolio_snapshot_month( $timestamp ),
-		'taken_at'   => gmdate( 'c', $timestamp ),
-		'trigger'    => $trigger,
-		'apartments' => $apartments,
-		'groups'     => $groups,
-		'combined'   => $overview['combined'],
+		'version'     => 2,
+		'month'       => get_portfolio_snapshot_month( $timestamp ),
+		'taken_at'    => gmdate( 'c', $timestamp ),
+		'trigger'     => $trigger,
+		'apartments'  => $apartments,
+		'groups'      => $groups,
+		'type_groups' => $overview['type_groups'],
+		'combined'    => $overview['combined'],
 	];
 }
 
@@ -438,13 +446,15 @@ function get_portfolio_snapshots( ?string $from = null, ?string $to = null ): ar
  * This is the only public path to Salkku data (see
  * `docs/superpowers/specs/2026-12-19-salkku-summary-block-design.md`). The
  * result is built fresh from an allowlist: the month, the time it was taken,
- * each owner group's name and summary totals, and the combined totals. No
- * apartment data, and none of the other stored totals, ever leaves here.
+ * each owner group's and apartment type group's name and summary totals, and
+ * the combined totals. No apartment data, and none of the other stored totals,
+ * ever leaves here.
  *
  * Groups that are not arrays or have no string name are skipped. The snapshot
- * counts as missing when its `combined` or `groups` is not an array.
+ * counts as missing when its `combined` or `groups` is not an array. Type
+ * groups are an empty list for snapshots taken before types existed.
  *
- * @return array{month: string, taken_at: string|null, groups: list<array{name: string, totals: array<string, int|float|null>}>, combined: array<string, int|float|null>}|null Summary, or null when there is no usable snapshot.
+ * @return array{month: string, taken_at: string|null, groups: list<array{name: string, totals: array<string, int|float|null>}>, type_groups: list<array{name: string, totals: array<string, int|float|null>}>, combined: array<string, int|float|null>}|null Summary, or null when there is no usable snapshot.
  */
 function get_portfolio_public_summary(): ?array {
 	$snapshots = get_portfolio_snapshots();
@@ -455,9 +465,28 @@ function get_portfolio_public_summary(): ?array {
 		return null;
 	}
 
+	return [
+		'month'       => (string) $latest['month'],
+		'taken_at'    => isset( $latest['taken_at'] ) && is_string( $latest['taken_at'] ) ? $latest['taken_at'] : null,
+		'groups'      => get_portfolio_public_groups( $latest['groups'] ),
+		'type_groups' => get_portfolio_public_groups( $latest['type_groups'] ?? [] ),
+		'combined'    => get_portfolio_public_totals( $latest['combined'] ),
+	];
+}
+
+/**
+ * Picks the public name and totals of stored groups.
+ *
+ * Groups that are not arrays or have no string name are skipped; anything
+ * other than an array gives an empty list.
+ *
+ * @param mixed $stored Stored list of groups.
+ * @return list<array{name: string, totals: array<string, int|float|null>}> Public groups.
+ */
+function get_portfolio_public_groups( $stored ): array {
 	$groups = [];
 
-	foreach ( $latest['groups'] as $group ) {
+	foreach ( is_array( $stored ) ? $stored : [] as $group ) {
 		if ( ! is_array( $group ) || ! isset( $group['name'] ) || ! is_string( $group['name'] ) ) {
 			continue;
 		}
@@ -468,12 +497,7 @@ function get_portfolio_public_summary(): ?array {
 		];
 	}
 
-	return [
-		'month'    => (string) $latest['month'],
-		'taken_at' => isset( $latest['taken_at'] ) && is_string( $latest['taken_at'] ) ? $latest['taken_at'] : null,
-		'groups'   => $groups,
-		'combined' => get_portfolio_public_totals( $latest['combined'] ),
-	];
+	return $groups;
 }
 
 /**
@@ -481,10 +505,12 @@ function get_portfolio_public_summary(): ?array {
  *
  * A missing or non-numeric figure becomes null, never 0, so nothing is shown
  * that was not stored. Free collateral is left out on purpose (Sami,
- * 2026-12-19): it is not public for now.
+ * 2026-12-19): it is not public for now. Cash flow is public, but rent and
+ * charges themselves are not: cash flow is derived from them for snapshots
+ * stored before it existed.
  *
  * @param mixed $totals Stored totals array; anything else gives all nulls.
- * @return array{count: int|null, debts: float|null, net_worth: float|null, value: float|null, leverage: float|null} Summary figures.
+ * @return array{count: int|null, debts: float|null, net_worth: float|null, value: float|null, leverage: float|null, cash_flow: float|null} Summary figures.
  */
 function get_portfolio_public_totals( $totals ): array {
 	$totals = is_array( $totals ) ? $totals : [];
@@ -495,6 +521,8 @@ function get_portfolio_public_totals( $totals ): array {
 	foreach ( [ 'debts', 'net_worth', 'value', 'leverage' ] as $key ) {
 		$public[ $key ] = isset( $totals[ $key ] ) && is_numeric( $totals[ $key ] ) ? (float) $totals[ $key ] : null;
 	}
+
+	$public['cash_flow'] = get_portfolio_cash_flow( $totals );
 
 	return $public;
 }

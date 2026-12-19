@@ -137,6 +137,11 @@ check( 'slug maps to current name', 1, $by_slug[1]['combined']['count'] ?? null 
 
 check( 'unknown owner', 'ketunkoti_ai_unknown_owner', code( $history->execute( [ 'owner' => 'Ei ole' ] ) ) );
 
+// Apartment types: every month saved now has type groups; an owner filter leaves them out.
+check( 'months carry type groups', true, is_array( $r[0]['type_groups'] ?? null ) );
+check( 'type groups hold the counted apartments', 2, array_sum( array_map( static fn( $g ) => (int) ( $g['totals']['count'] ?? 0 ), $r[0]['type_groups'] ?? [] ) ) );
+check( 'owner filter drops type groups', false, array_key_exists( 'type_groups', $new[0] ?? [] ) );
+
 // Registration is guarded for an older features plugin without snapshots.
 check( 'history support detected', true, \Ketunkoti\AI\Portfolio_Abilities::has_history_support() );
 $ability_source = (string) file_get_contents( dirname( __DIR__, 2 ) . '/includes/class-portfolio-abilities.php' );

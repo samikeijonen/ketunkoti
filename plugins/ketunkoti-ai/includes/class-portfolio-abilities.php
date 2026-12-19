@@ -53,7 +53,7 @@ final class Portfolio_Abilities {
 			'ketunkoti/get-portfolio',
 			[
 				'label'               => __( 'Get portfolio', 'ketunkoti-ai' ),
-				'description'         => __( 'Returns the private apartment portfolio (Salkku): per owner the published and private apartments with every field (label and value) and the calculated results, the drafts, pending and scheduled apartments (each with a status) that are left out of the totals, and the totals per owner and combined. Pass owner (name or slug) to get one owner only; combined is then that owner\'s totals. Read-only.', 'ketunkoti-ai' ),
+				'description'         => __( 'Returns the private apartment portfolio (Salkku): per owner the published and private apartments with every field (label and value) and the calculated results, the drafts, pending and scheduled apartments (each with a status) that are left out of the totals, and the totals per owner (groups), per apartment type (type_groups) and combined. Totals include cash_flow: rent minus charges per month. Pass owner (name or slug) to get one owner only; combined is then that owner\'s totals. Read-only.', 'ketunkoti-ai' ),
 				'input_schema'        => [
 					'type'                 => 'object',
 					'additionalProperties' => false,
@@ -79,7 +79,7 @@ final class Portfolio_Abilities {
 			'ketunkoti/create-portfolio-apartment',
 			[
 				'label'               => __( 'Create portfolio apartment', 'ketunkoti-ai' ),
-				'description'         => __( 'Adds an apartment to the private portfolio (Salkku) with a title, one owner (created when new), an optional status (publish by default; a draft is saved but stays out of the totals) and optional fields. Numbers may use Finnish formatting (150 000, 1 285,50). One invalid value refuses the whole call and nothing is created. Before calling, show the user the title, owner and each field as "label: value", and call only after the user agrees. Every write is logged on the apartment. Returns the apartment as saved.', 'ketunkoti-ai' ),
+				'description'         => __( 'Adds an apartment to the private portfolio (Salkku) with a title, one owner (created when new), an optional apartment type (an existing type such as Yksiö; an unknown type is refused, never created), an optional status (publish by default; a draft is saved but stays out of the totals) and optional fields. Numbers may use Finnish formatting (150 000, 1 285,50). One invalid value refuses the whole call and nothing is created. Before calling, show the user the title, owner, type and each field as "label: value", and call only after the user agrees. Every write is logged on the apartment. Returns the apartment as saved.', 'ketunkoti-ai' ),
 				'input_schema'        => self::create_schema(),
 				'execute_callback'    => [ self::class, 'create_apartment' ],
 				'permission_callback' => [ self::class, 'can_manage' ],
@@ -96,7 +96,7 @@ final class Portfolio_Abilities {
 			'ketunkoti/update-portfolio-apartment',
 			[
 				'label'               => __( 'Update portfolio apartment', 'ketunkoti-ai' ),
-				'description'         => __( 'Changes the title, the owner or portfolio fields of an apartment in the private portfolio (Salkku) and saves at once. Before calling, read the portfolio with ketunkoti/get-portfolio and show the user each change as "label: before → after", and call only after the user agrees. null or an empty string clears a field. The owner must already exist (name or slug); an unknown owner is refused, so a typo cannot create a new owner. An apartment in the trash is refused. One invalid value refuses the whole call. Refused while another user has the apartment open in the editor. Every change is logged on the apartment with its before and after values. Returns the values as saved.', 'ketunkoti-ai' ),
+				'description'         => __( 'Changes the title, the owner, the apartment type or portfolio fields of an apartment in the private portfolio (Salkku) and saves at once. Before calling, read the portfolio with ketunkoti/get-portfolio and show the user each change as "label: before → after", and call only after the user agrees. null or an empty string clears a field. The owner must already exist (name or slug); an unknown owner is refused, so a typo cannot create a new owner. The type must be an existing type (name or slug); an empty string clears it and an unknown type is refused. An apartment in the trash is refused. One invalid value refuses the whole call. Refused while another user has the apartment open in the editor. Every change is logged on the apartment with its before and after values. Returns the values as saved.', 'ketunkoti-ai' ),
 				'input_schema'        => self::update_schema(),
 				'execute_callback'    => [ self::class, 'update_apartment' ],
 				'permission_callback' => [ self::class, 'can_manage' ],
@@ -115,7 +115,7 @@ final class Portfolio_Abilities {
 				'ketunkoti/get-portfolio-history',
 				[
 					'label'               => __( 'Get portfolio history', 'ketunkoti-ai' ),
-					'description'         => __( 'Returns the monthly frozen snapshots of the private apartment portfolio (Salkku), oldest month first: month, taken_at, trigger, combined totals and the totals per owner (groups). Figures are as they were when the snapshot was saved. Pass from and/or to (YYYY-MM) to limit the months, owner (name or slug, also a name an owner had earlier) to get that owner only; combined is then that owner\'s totals, zero when the owner had no apartments that month. Pass include_apartments to add the apartments of each month (large). Read-only.', 'ketunkoti-ai' ),
+					'description'         => __( 'Returns the monthly frozen snapshots of the private apartment portfolio (Salkku), oldest month first: month, taken_at, trigger, combined totals, the totals per owner (groups) and, from December 2026 on, per apartment type (type_groups, left out with owner). Figures are as they were when the snapshot was saved. Pass from and/or to (YYYY-MM) to limit the months, owner (name or slug, also a name an owner had earlier) to get that owner only; combined is then that owner\'s totals, zero when the owner had no apartments that month. Pass include_apartments to add the apartments of each month (large). Read-only.', 'ketunkoti-ai' ),
 					'input_schema'        => [
 						'type'                 => 'object',
 						'additionalProperties' => false,
@@ -190,8 +190,10 @@ final class Portfolio_Abilities {
 			);
 
 			$overview = [
-				'combined' => $groups ? $groups[0]['totals'] : \Ketunkoti\calculate_portfolio_totals( [] ),
-				'groups'   => $groups,
+				'combined'    => $groups ? $groups[0]['totals'] : \Ketunkoti\calculate_portfolio_totals( [] ),
+				'groups'      => $groups,
+				// The type split of this owner's apartments only.
+				'type_groups' => \Ketunkoti\get_portfolio_type_groups( $groups ? $groups[0]['apartments'] : [] ),
 			];
 		}
 
@@ -281,6 +283,11 @@ final class Portfolio_Abilities {
 				'groups'   => $groups,
 			];
 
+			// Type groups cover the whole portfolio, so they are left out of one owner's history.
+			if ( null === $owner && isset( $snapshot['type_groups'] ) && is_array( $snapshot['type_groups'] ) ) {
+				$row['type_groups'] = $snapshot['type_groups'];
+			}
+
 			if ( $include_apartments ) {
 				$apartments = (array) ( $snapshot['apartments'] ?? [] );
 				if ( null !== $owner ) {
@@ -306,12 +313,13 @@ final class Portfolio_Abilities {
 	 * Validates everything before the post is inserted, so a refusal leaves
 	 * nothing behind.
 	 *
-	 * @param array $input Ability input: `title`, `owner`, optional `status` and `fields`.
+	 * @param array $input Ability input: `title`, `owner`, optional `type`, `status` and `fields`.
 	 * @return array|\WP_Error The apartment as saved, or an error.
 	 */
 	public static function create_apartment( array $input ) {
 		$title  = sanitize_text_field( (string) $input['title'] );
 		$owner  = sanitize_text_field( (string) $input['owner'] );
+		$type   = sanitize_text_field( (string) ( $input['type'] ?? '' ) );
 		$status = $input['status'] ?? 'publish';
 
 		if ( '' === $title ) {
@@ -324,6 +332,11 @@ final class Portfolio_Abilities {
 
 		if ( ! in_array( $status, [ 'publish', 'draft' ], true ) ) {
 			return new \WP_Error( 'ketunkoti_ai_invalid_status', __( 'Status must be publish or draft.', 'ketunkoti-ai' ) );
+		}
+
+		// Checked before the insert, so a refused type leaves nothing behind.
+		if ( '' !== $type && ! self::type_term_exists( $type ) ) {
+			return self::unknown_type_error( $type );
 		}
 
 		$values = \Ketunkoti\validate_portfolio_fields( (array) ( $input['fields'] ?? [] ) );
@@ -350,6 +363,14 @@ final class Portfolio_Abilities {
 			return $term_id;
 		}
 
+		if ( '' !== $type ) {
+			$type_id = \Ketunkoti\set_portfolio_type( $post_id, $type );
+			if ( is_wp_error( $type_id ) ) {
+				wp_delete_post( $post_id, true );
+				return $type_id;
+			}
+		}
+
 		\Ketunkoti\write_portfolio_fields( $post_id, $values );
 
 		self::log_write(
@@ -359,6 +380,7 @@ final class Portfolio_Abilities {
 				[
 					'post_title' => $title,
 					'owner'      => self::owner_name( $post_id ),
+					'type'       => self::type_name( $post_id ),
 				],
 				$values
 			)
@@ -370,7 +392,7 @@ final class Portfolio_Abilities {
 	/**
 	 * Executes ketunkoti/update-portfolio-apartment.
 	 *
-	 * @param array $input Ability input: `id` and optional `title`, `owner`, `fields`.
+	 * @param array $input Ability input: `id` and optional `title`, `owner`, `type`, `fields`.
 	 * @return array|\WP_Error The apartment as saved, or an error.
 	 */
 	public static function update_apartment( array $input ) {
@@ -394,9 +416,10 @@ final class Portfolio_Abilities {
 
 		$title = isset( $input['title'] ) ? sanitize_text_field( (string) $input['title'] ) : null;
 		$owner = isset( $input['owner'] ) ? sanitize_text_field( (string) $input['owner'] ) : null;
+		$type  = isset( $input['type'] ) ? sanitize_text_field( (string) $input['type'] ) : null;
 
-		if ( null === $title && null === $owner && empty( $input['fields'] ) ) {
-			return new \WP_Error( 'ketunkoti_ai_nothing_to_update', __( 'Give a title, an owner or fields to change.', 'ketunkoti-ai' ) );
+		if ( null === $title && null === $owner && null === $type && empty( $input['fields'] ) ) {
+			return new \WP_Error( 'ketunkoti_ai_nothing_to_update', __( 'Give a title, an owner, a type or fields to change.', 'ketunkoti-ai' ) );
 		}
 
 		if ( '' === $title ) {
@@ -414,6 +437,11 @@ final class Portfolio_Abilities {
 				/* translators: %s: owner name given by the client. */
 				sprintf( __( 'There is no portfolio owner "%s". Nothing was changed. Call ketunkoti/get-portfolio to see the owners.', 'ketunkoti-ai' ), $owner )
 			);
+		}
+
+		// Types are never created here: an unknown one refuses the whole call.
+		if ( null !== $type && '' !== $type && ! self::type_term_exists( $type ) ) {
+			return self::unknown_type_error( $type );
 		}
 
 		$values = \Ketunkoti\validate_portfolio_fields( (array) ( $input['fields'] ?? [] ) );
@@ -438,6 +466,17 @@ final class Portfolio_Abilities {
 				return $term_id;
 			}
 			$after['owner'] = self::owner_name( $post_id );
+		}
+
+		if ( null !== $type ) {
+			$before['type'] = self::type_name( $post_id );
+			$type_id        = \Ketunkoti\set_portfolio_type( $post_id, $type );
+			if ( is_wp_error( $type_id ) ) {
+				// The owner may already be saved: log it so the write is never invisible.
+				self::log_write( $post_id, array_diff_key( $before, [ 'type' => 1 ] ), $after );
+				return $type_id;
+			}
+			$after['type'] = self::type_name( $post_id );
 		}
 
 		if ( null !== $title ) {
@@ -476,6 +515,7 @@ final class Portfolio_Abilities {
 			'title'  => (string) get_post_field( 'post_title', $post_id ),
 			'status' => get_post_status( $post_id ),
 			'owner'  => self::owner_name( $post_id ),
+			'type'   => self::type_name( $post_id ),
 			'fields' => array_intersect_key( \Ketunkoti\get_portfolio_field_values( $post_id ), array_flip( $keys ) ),
 		];
 	}
@@ -512,6 +552,46 @@ final class Portfolio_Abilities {
 		$terms = get_the_terms( $post_id, \Ketunkoti\PORTFOLIO_OWNER_TAXONOMY );
 
 		return ( is_array( $terms ) && $terms ) ? $terms[0]->name : '';
+	}
+
+	/**
+	 * Name of the apartment's type, or an empty string.
+	 *
+	 * @param int $post_id Portfolio post ID.
+	 * @return string
+	 */
+	private static function type_name( int $post_id ): string {
+		$terms = get_the_terms( $post_id, \Ketunkoti\PORTFOLIO_TYPE_TAXONOMY );
+
+		return ( is_array( $terms ) && $terms ) ? $terms[0]->name : '';
+	}
+
+	/**
+	 * Whether a type term exists with this name or slug.
+	 *
+	 * @param string $type Type name or slug.
+	 * @return bool
+	 */
+	private static function type_term_exists( string $type ): bool {
+		if ( get_term_by( 'name', $type, \Ketunkoti\PORTFOLIO_TYPE_TAXONOMY ) ) {
+			return true;
+		}
+
+		return (bool) get_term_by( 'slug', sanitize_title( $type ), \Ketunkoti\PORTFOLIO_TYPE_TAXONOMY );
+	}
+
+	/**
+	 * The refusal for a type that does not exist.
+	 *
+	 * @param string $type Type name or slug given by the client.
+	 * @return \WP_Error
+	 */
+	private static function unknown_type_error( string $type ): \WP_Error {
+		return new \WP_Error(
+			'ketunkoti_portfolio_unknown_type',
+			/* translators: %s: apartment type given by the client. */
+			sprintf( __( 'There is no apartment type "%s". Nothing was changed. Types are added by the user in wp-admin under Salkku → Asuntotyypit.', 'ketunkoti-ai' ), $type )
+		);
 	}
 
 	/**
@@ -668,6 +748,10 @@ final class Portfolio_Abilities {
 					'minLength'   => 1,
 					'description' => __( 'Owner name or slug. A new name creates the owner.', 'ketunkoti-ai' ),
 				],
+				'type'   => [
+					'type'        => 'string',
+					'description' => __( 'Name or slug of an existing apartment type, e.g. Yksiö. An unknown type is refused. Default: no type.', 'ketunkoti-ai' ),
+				],
 				'status' => [
 					'type'        => 'string',
 					'enum'        => [ 'publish', 'draft' ],
@@ -697,6 +781,10 @@ final class Portfolio_Abilities {
 				'owner'  => [
 					'type'        => 'string',
 					'description' => __( 'Name or slug of an existing owner. An unknown owner is refused.', 'ketunkoti-ai' ),
+				],
+				'type'   => [
+					'type'        => 'string',
+					'description' => __( 'Name or slug of an existing apartment type. An empty string clears the type; an unknown type is refused.', 'ketunkoti-ai' ),
 				],
 				'fields' => self::fields_schema(),
 			],

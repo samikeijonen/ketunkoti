@@ -185,6 +185,7 @@ function render_portfolio_meta_box( \WP_Post $post ): void {
 
 		if ( array_key_first( $groups ) === $group ) {
 			render_portfolio_owner_fieldset( $post->ID, $posted );
+			render_portfolio_type_fieldset( $post->ID, $posted );
 		}
 	}
 
@@ -247,7 +248,52 @@ function render_portfolio_owner_fieldset( int $post_id, array $posted = [] ): vo
 }
 
 /**
- * Saves the meta box fields and the owner.
+ * Prints the apartment type radio buttons.
+ *
+ * One radio per existing type plus "Ei tyyppiä", which clears the type. There
+ * is no free text input: types are created under Salkku → Asuntotyypit.
+ *
+ * @param int                   $post_id Portfolio post ID.
+ * @param array<string, string> $posted  Raw input kept after a refused save, to pre-fill the choice.
+ * @return void
+ */
+function render_portfolio_type_fieldset( int $post_id, array $posted = [] ): void {
+	$terms   = get_terms(
+		[
+			'taxonomy'   => PORTFOLIO_TYPE_TAXONOMY,
+			'hide_empty' => false,
+			'orderby'    => 'term_id',
+		]
+	);
+	$current = wp_get_object_terms( $post_id, PORTFOLIO_TYPE_TAXONOMY, [ 'fields' => 'ids' ] );
+	$current = is_array( $current ) ? array_map( 'intval', $current ) : [];
+	$terms   = is_array( $terms ) ? $terms : [];
+
+	// After a refused save the posted choice wins over the stored one.
+	$posted_slug = $posted['portfolio_type'] ?? null;
+	?>
+	<fieldset class="ketunkoti-portfolio-type">
+		<legend><strong><?php esc_html_e( 'Asuntotyyppi', 'ketunkoti-features' ); ?></strong></legend>
+		<?php foreach ( $terms as $term ) : ?>
+			<p>
+				<label>
+					<input type="radio" name="portfolio_type" value="<?php echo esc_attr( $term->slug ); ?>" <?php checked( null !== $posted_slug ? $posted_slug === $term->slug : in_array( (int) $term->term_id, $current, true ) ); ?>>
+					<?php echo esc_html( $term->name ); ?>
+				</label>
+			</p>
+		<?php endforeach; ?>
+		<p>
+			<label>
+				<input type="radio" name="portfolio_type" value="" <?php checked( null !== $posted_slug ? '' === $posted_slug : empty( $current ) ); ?>>
+				<?php echo esc_html( PORTFOLIO_NO_TYPE ); ?>
+			</label>
+		</p>
+	</fieldset>
+	<?php
+}
+
+/**
+ * Saves the meta box fields, the owner and the type.
  *
  * Returns early on autosaves, revisions, a missing or invalid nonce and users
  * without `manage_options`. All posted fields are validated first: on an error
@@ -294,13 +340,24 @@ function save_portfolio_meta_box( int $post_id ): void {
 		}
 	}
 
+	$type = null;
+
+	if ( isset( $_POST['portfolio_type'] ) ) {
+		if ( is_string( $_POST['portfolio_type'] ) ) {
+			$type = sanitize_text_field( wp_unslash( $_POST['portfolio_type'] ) );
+		} else {
+			// A tampered non-scalar type refuses the whole save, like the owner.
+			$values = new \WP_Error( 'ketunkoti_portfolio_invalid_type', __( 'Asuntotyypin arvo ei kelpaa.', 'ketunkoti-features' ) );
+		}
+	}
+
 	if ( is_wp_error( $values ) ) {
 		set_transient( 'ketunkoti_portfolio_error_' . get_current_user_id(), $values->get_error_message(), 5 * MINUTE_IN_SECONDS );
 
 		// Keep what was typed, so the next edit screen load can pre-fill it.
 		$input = [];
 
-		foreach ( array_merge( array_keys( get_portfolio_fields() ), [ 'portfolio_owner', 'portfolio_owner_new' ] ) as $input_key ) {
+		foreach ( array_merge( array_keys( get_portfolio_fields() ), [ 'portfolio_owner', 'portfolio_owner_new', 'portfolio_type' ] ) as $input_key ) {
 			if ( isset( $_POST[ $input_key ] ) && is_string( $_POST[ $input_key ] ) ) {
 				$input[ $input_key ] = wp_unslash( $_POST[ $input_key ] ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Shown only through esc_attr().
 			}
@@ -317,6 +374,14 @@ function save_portfolio_meta_box( int $post_id ): void {
 
 		if ( is_wp_error( $owner_result ) ) {
 			set_transient( 'ketunkoti_portfolio_error_' . get_current_user_id(), $owner_result->get_error_message(), 5 * MINUTE_IN_SECONDS );
+		}
+	}
+
+	if ( null !== $type ) {
+		$type_result = set_portfolio_type( $post_id, $type );
+
+		if ( is_wp_error( $type_result ) ) {
+			set_transient( 'ketunkoti_portfolio_error_' . get_current_user_id(), $type_result->get_error_message(), 5 * MINUTE_IN_SECONDS );
 		}
 	}
 }

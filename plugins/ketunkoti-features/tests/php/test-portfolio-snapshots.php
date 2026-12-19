@@ -219,8 +219,15 @@ $GLOBALS['ketunkoti_test_terms'][] = [
 	'taxonomy' => 'portfolio-owner',
 ];
 
+$type_term                         = wp_insert_term( 'Snapshot test type', 'portfolio-type' );
+$GLOBALS['ketunkoti_test_terms'][] = [
+	'id'       => $type_term['term_id'],
+	'taxonomy' => 'portfolio-type',
+];
+
 $apartment_id = create_test_portfolio( 'Snapshot apartment' );
 wp_set_object_terms( $apartment_id, [ (int) $owner_term['term_id'] ], 'portfolio-owner' );
+wp_set_object_terms( $apartment_id, [ (int) $type_term['term_id'] ], 'portfolio-type' );
 update_post_meta( $apartment_id, 'portfolio_address', 'Testikatu 1' );
 update_post_meta( $apartment_id, 'portfolio_estimated_value', 200000 );
 update_post_meta( $apartment_id, 'portfolio_company_loan', 20000 );
@@ -254,12 +261,14 @@ check( 'month helsinki next', '2026-12', get_portfolio_snapshot_month( $ts_dec )
 
 // Checks: the builder.
 $data = build_portfolio_snapshot_data( 'manual', $ts_nov );
-check( 'data version', 1, $data['version'] );
+check( 'data version', 2, $data['version'] );
 check( 'data month', '2026-11', $data['month'] );
 check( 'data trigger', 'manual', $data['trigger'] );
 check( 'taken_at is ISO 8601 UTC', '2026-11-30T21:59:00+00:00', $data['taken_at'] );
 check( 'combined equals overview', get_portfolio_overview()['combined'], $data['combined'] );
 check( 'groups hold name and totals', [ 'name', 'totals' ], array_keys( $data['groups'][0] ) );
+check( 'type groups equal overview', get_portfolio_overview()['type_groups'], $data['type_groups'] );
+check( 'type group names', [ 'Snapshot test type' ], wp_list_pluck( $data['type_groups'], 'name' ) );
 
 $rows = [];
 foreach ( $data['apartments'] as $row ) {
@@ -272,6 +281,8 @@ check( 'both apartments stored', 2, count( $data['apartments'] ) );
 check( 'no address stored', false, array_key_exists( 'portfolio_address', $counted_row ) || array_key_exists( 'address', $counted_row ) );
 check( 'no area, year or floor stored', false, array_key_exists( 'area', $counted_row ) || array_key_exists( 'year_built', $counted_row ) || array_key_exists( 'floor', $counted_row ) );
 check( 'owner name stored', 'Snapshot test owner', $counted_row['owner'] );
+check( 'type stored', 'Snapshot test type', $counted_row['type'] );
+check( 'draft type label', 'Ei tyyppiä', $rows[ $draft_id ]['type'] );
 check( 'counted flag', true, $counted_row['counted'] );
 check( 'counted debts', 50000.0, $counted_row['debts'] );
 check( 'counted net value', 150000.0, $counted_row['net_value'] );
@@ -560,6 +571,21 @@ $prev_html = get_portfolio_history_html( [ $partial_prev, make_history_snapshot(
 preg_match( '/2026-07<\/th>(.*?)<\/tr>/s', $prev_html, $prev_row );
 check( 'no change when previous figure is missing', 4, substr_count( $prev_row[1] ?? '', 'ketunkoti-portfolio-change' ) );
 
+// Cash flow column: derived from rent and charges in totals stored without it.
+$cash_old                          = make_history_snapshot( '2026-04', 100000.0, 0.3 );
+$cash_old['combined']['rent']      = 1000.0;
+$cash_old['combined']['charges']   = 1200.0;
+$cash_new                          = make_history_snapshot( '2026-05', 100000.0, 0.3 );
+$cash_new['combined']['cash_flow'] = -150.0;
+$cash_html                         = get_portfolio_history_html( [ $cash_old, $cash_new ] );
+check( 'history has cash flow column', true, str_contains( $cash_html, '<th scope="col">Kassavirta / kk</th>' ) );
+preg_match( '/2026-04<\/th>(.*?)<\/tr>/s', $cash_html, $cash_old_row );
+check( 'history derives cash flow', true, str_contains( $cash_old_row[1] ?? '', "<td>\u{2212}200\u{00A0}€</td>" ) );
+preg_match( '/2026-05<\/th>(.*?)<\/tr>/s', $cash_html, $cash_new_row );
+check( 'history cash flow change', true, str_contains( $cash_new_row[1] ?? '', "\u{2212}150\u{00A0}€ <span class=\"ketunkoti-portfolio-change\">(+50\u{00A0}€)</span>" ) );
+preg_match( '/2026-07<\/th>(.*?)<\/tr>/s', $partial_html, $no_cash_row );
+check( 'history cash flow dash without rent', true, str_ends_with( $no_cash_row[1] ?? '', '<td>–</td>' ) );
+
 // Checks: save-now form.
 $form_html = get_portfolio_snapshot_form_html();
 check( 'form posts to admin-post', true, str_contains( $form_html, 'method="post"' ) && str_contains( $form_html, 'admin-post.php' ) );
@@ -814,9 +840,9 @@ function insert_public_test_snapshot( array $data ): int {
 
 check( 'public summary null without snapshots', null, get_portfolio_public_summary() );
 
-$public_nov               = make_history_snapshot( '2026-11', 300000.0, 0.4 );
-$public_dec               = make_history_snapshot( '2026-12', 310000.0, 0.4 );
-$public_dec['groups']     = [
+$public_nov                = make_history_snapshot( '2026-11', 300000.0, 0.4 );
+$public_dec                = make_history_snapshot( '2026-12', 310000.0, 0.4 );
+$public_dec['groups']      = [
 	[
 		'name'   => 'Owner A',
 		'totals' => [
@@ -838,7 +864,20 @@ $public_dec['groups']     = [
 	'not a group',
 	[ 'totals' => [ 'count' => 1 ] ],
 ];
-$public_dec['apartments'] = [
+$public_dec['type_groups'] = [
+	[
+		'name'   => 'Type A',
+		'totals' => [
+			'count'   => 1,
+			'value'   => 310000.0,
+			'rent'    => 900.0,
+			'charges' => 1200.0,
+		],
+	],
+	'not a group',
+	[ 'name' => 5 ],
+];
+$public_dec['apartments']  = [
 	[
 		'title'           => 'Secret Flat',
 		'estimated_value' => 310000.0,
@@ -850,8 +889,13 @@ $public_dec_id = insert_public_test_snapshot( $public_dec );
 
 $public = get_portfolio_public_summary();
 check( 'public summary newest month', '2026-12', $public['month'] ?? null );
-check( 'public summary top keys', [ 'month', 'taken_at', 'groups', 'combined' ], array_keys( (array) $public ) );
-check( 'public totals keys', [ 'count', 'debts', 'net_worth', 'value', 'leverage' ], array_keys( $public['combined'] ?? [] ) );
+check( 'public summary top keys', [ 'month', 'taken_at', 'groups', 'type_groups', 'combined' ], array_keys( (array) $public ) );
+check( 'public totals keys', [ 'count', 'debts', 'net_worth', 'value', 'leverage', 'cash_flow' ], array_keys( $public['combined'] ?? [] ) );
+check( 'public type groups skip malformed', [ 'Type A' ], wp_list_pluck( $public['type_groups'] ?? [], 'name' ) );
+check( 'public type group cash flow derived', -300.0, $public['type_groups'][0]['totals']['cash_flow'] ?? null );
+check( 'public owner cash flow derived', 700.0, $public['groups'][0]['totals']['cash_flow'] ?? null );
+check( 'public cash flow null without rent', true, array_key_exists( 'cash_flow', $public['combined'] ?? [] ) && null === $public['combined']['cash_flow'] );
+check( 'public no charges', false, str_contains( (string) wp_json_encode( $public ), 'charges' ) );
 check( 'public group totals keys', array_keys( $public['combined'] ?? [] ), array_keys( $public['groups'][0]['totals'] ?? [] ) );
 check( 'public groups skip malformed, keep Ei omistajaa', [ 'Owner A', 'Ei omistajaa' ], wp_list_pluck( $public['groups'] ?? [], 'name' ) );
 $public_ei = $public['groups'][1]['totals'] ?? [];
@@ -864,6 +908,7 @@ check( 'public no rent', false, str_contains( (string) wp_json_encode( $public )
 
 wp_trash_post( $public_dec_id );
 check( 'public falls back to previous month', '2026-11', get_portfolio_public_summary()['month'] ?? null );
+check( 'public type groups empty for old snapshot', [], get_portfolio_public_summary()['type_groups'] ?? null );
 
 $public_broken = make_history_snapshot( '2027-01', 1.0, null );
 unset( $public_broken['groups'] );
