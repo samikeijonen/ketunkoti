@@ -17,6 +17,7 @@ namespace Ketunkoti\Tests;
 use function Ketunkoti\calculate_portfolio_apartment;
 use function Ketunkoti\calculate_portfolio_totals;
 use function Ketunkoti\format_portfolio_euros;
+use function Ketunkoti\get_portfolio_cash_flow;
 use function Ketunkoti\format_portfolio_percent;
 
 // Only runnable through WP-CLI, never over HTTP.
@@ -104,6 +105,35 @@ check( 'totals rent', 900.0, $t['rent'] );
 check( 'totals count', 2, $t['count'] );
 check( 'empty leverage null', null, calculate_portfolio_totals( [] )['leverage'] );
 check( 'empty value zero', 0.0, calculate_portfolio_totals( [] )['value'] );
+
+// Cash flow: rent minus charges, per month.
+$cash = calculate_portfolio_totals(
+	[
+		[
+			'portfolio_rent'    => 700,
+			'portfolio_charges' => 500,
+		],
+		[
+			'portfolio_rent'    => 900,
+			'portfolio_charges' => 1400,
+		],
+	]
+);
+check( 'cash flow is rent minus charges', -300.0, $cash['cash_flow'] );
+check( 'empty cash flow zero', 0.0, calculate_portfolio_totals( [] )['cash_flow'] );
+check( 'stored cash flow read as is', -12.5, get_portfolio_cash_flow( [ 'cash_flow' => -12.5 ] ) );
+check(
+	'cash flow derived from rent and charges',
+	-200.0,
+	get_portfolio_cash_flow(
+		[
+			'rent'    => 1000,
+			'charges' => 1200,
+		]
+	)
+);
+check( 'cash flow null without charges', null, get_portfolio_cash_flow( [ 'rent' => 1000 ] ) );
+check( 'cash flow null for non-array', null, get_portfolio_cash_flow( 'x' ) );
 
 check( 'euros', "1\u{00A0}234\u{00A0}567\u{00A0}€", format_portfolio_euros( 1234567.4 ) );
 check( 'euros negative', "\u{2212}25\u{00A0}€", format_portfolio_euros( -24.57 ) );

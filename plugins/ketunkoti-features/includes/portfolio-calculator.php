@@ -63,10 +63,12 @@ function calculate_portfolio_apartment( array $fields ): array {
 /**
  * Sums the figures of a list of apartments.
  *
- * Leverage is debts / value, or null when the total value is 0.
+ * Leverage is debts / value, or null when the total value is 0. Cash flow is
+ * rent minus charges per month (Sami, 2026-12-19): all debt is company loan,
+ * whose payments are inside the charges, so no loan payment is subtracted.
  *
  * @param array<int, array<string, mixed>> $apartments List of apartment field arrays.
- * @return array{count: int, free_collateral: float, debts: float, net_worth: float, value: float, rent: float, charges: float, debt_free_price: float, leverage: float|null}
+ * @return array{count: int, free_collateral: float, debts: float, net_worth: float, value: float, rent: float, charges: float, debt_free_price: float, cash_flow: float, leverage: float|null}
  */
 function calculate_portfolio_totals( array $apartments ): array {
 	$totals = [
@@ -78,6 +80,7 @@ function calculate_portfolio_totals( array $apartments ): array {
 		'rent'            => 0.0,
 		'charges'         => 0.0,
 		'debt_free_price' => 0.0,
+		'cash_flow'       => 0.0,
 		'leverage'        => null,
 	];
 
@@ -93,11 +96,40 @@ function calculate_portfolio_totals( array $apartments ): array {
 		$totals['debt_free_price'] += (float) ( $fields['portfolio_debt_free_price'] ?? 0 );
 	}
 
+	$totals['cash_flow'] = $totals['rent'] - $totals['charges'];
+
 	if ( $totals['value'] > 0 ) {
 		$totals['leverage'] = $totals['debts'] / $totals['value'];
 	}
 
 	return $totals;
+}
+
+/**
+ * Reads the monthly cash flow from stored totals.
+ *
+ * Totals saved before cash flow existed (snapshot shape version 1) still hold
+ * rent and charges, so the cash flow is derived from them. A missing or
+ * non-numeric figure gives null, never 0, so nothing is shown that was not
+ * stored.
+ *
+ * @param mixed $totals Stored totals array; anything else gives null.
+ * @return float|null Cash flow in euros per month, or null when unknown.
+ */
+function get_portfolio_cash_flow( $totals ): ?float {
+	if ( ! is_array( $totals ) ) {
+		return null;
+	}
+
+	if ( isset( $totals['cash_flow'] ) && is_numeric( $totals['cash_flow'] ) ) {
+		return (float) $totals['cash_flow'];
+	}
+
+	if ( isset( $totals['rent'], $totals['charges'] ) && is_numeric( $totals['rent'] ) && is_numeric( $totals['charges'] ) ) {
+		return (float) $totals['rent'] - (float) $totals['charges'];
+	}
+
+	return null;
 }
 
 /**

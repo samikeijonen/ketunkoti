@@ -6,14 +6,19 @@
 	"title": "Salkun yhteenveto",
 	"category": "ketunkoti",
 	"icon": "portfolio",
-	"description": "Salkun viimeisimmän tilannekuvan yhteenveto: omistajittain ja yhteensä.",
+	"description": "Salkun viimeisimmän tilannekuvan yhteenveto omistajittain tai asuntotyypeittäin ja yhteensä.",
 	"keywords": [ "salkku", "sijoitukset", "asunnot" ],
 	"textdomain": "ketunkoti-blocks",
 	"example": {},
 	"attributes": {
 		"caption": {
 			"type": "string",
-			"default": "Salkun yhteenveto"
+			"default": ""
+		},
+		"groupBy": {
+			"type": "string",
+			"enum": [ "owner", "type" ],
+			"default": "owner"
 		}
 	},
 	"supports": {

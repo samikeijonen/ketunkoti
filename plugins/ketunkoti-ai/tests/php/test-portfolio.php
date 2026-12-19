@@ -295,6 +295,101 @@ check(
 );
 check( 'trashed title unchanged', 'Kuja - Katu 6', get_post_field( 'post_title', $trash_id ) );
 
+// Apartment type: existing types only, never created through the abilities.
+$type_name  = 'Testityyppi ' . wp_generate_password( 5, false );
+$type_term  = wp_insert_term( $type_name, 'portfolio-type' );
+$type_terms = static fn(): int => (int) wp_count_terms(
+	[
+		'taxonomy'   => 'portfolio-type',
+		'hide_empty' => false,
+	]
+);
+$type_count = $type_terms();
+
+check( 'create schema has type', true, isset( $create_ability->get_input_schema()['properties']['type'] ) );
+check( 'update schema has type', true, isset( $update_ability->get_input_schema()['properties']['type'] ) );
+
+// Reads a key of an ability result, or the error code when the call was refused.
+$result_value = static fn( $result, string $key ) => is_array( $result ) ? ( $result[ $key ] ?? null ) : code( $result );
+
+$typed    = $create_ability->execute(
+	[
+		'title' => 'Testi T',
+		'owner' => $owner_name,
+		'type'  => $type_name,
+	]
+);
+$typed_id = is_array( $typed ) ? (int) $typed['id'] : 0;
+if ( $typed_id ) {
+	track_post( $typed_id );
+}
+check( 'create sets type', $type_name, $result_value( $typed, 'type' ) );
+check( 'create stores type term', [ $type_name ], wp_get_object_terms( $typed_id, 'portfolio-type', [ 'fields' => 'names' ] ) );
+
+$untyped_title = 'Testi T ' . wp_generate_password( 5, false );
+$unknown_type  = $create_ability->execute(
+	[
+		'title' => $untyped_title,
+		'owner' => $owner_name,
+		'type'  => 'Ei ole tyyppi',
+	]
+);
+check( 'create refuses unknown type', 'ketunkoti_portfolio_unknown_type', code( $unknown_type ) );
+check(
+	'unknown type creates no apartment',
+	[],
+	get_posts(
+		[
+			'post_type'   => 'portfolio',
+			'post_status' => 'any',
+			'title'       => $untyped_title,
+			'fields'      => 'ids',
+		]
+	)
+);
+check( 'unknown type creates no term', $type_count, $type_terms() );
+
+$cleared = $update_ability->execute(
+	[
+		'id'   => $typed_id,
+		'type' => '',
+	]
+);
+check( 'update clears type', '', $result_value( $cleared, 'type' ) );
+check( 'cleared type has no term', [], wp_get_object_terms( $typed_id, 'portfolio-type' ) );
+
+$retyped = $update_ability->execute(
+	[
+		'id'   => $typed_id,
+		'type' => sanitize_title( $type_name ),
+	]
+);
+check( 'update sets type by slug', $type_name, $result_value( $retyped, 'type' ) );
+$type_log  = (array) get_post_meta( $typed_id, '_ketunkoti_ai_portfolio_log', true );
+$type_last = end( $type_log );
+check( 'type change logged', [ '', $type_name ], [ $type_last['before']['type'] ?? null, $type_last['after']['type'] ?? null ] );
+
+$bad_type = $update_ability->execute(
+	[
+		'id'    => $typed_id,
+		'title' => 'Ei saa muuttua',
+		'type'  => 'Ei ole tyyppi',
+	]
+);
+check( 'update refuses unknown type', 'ketunkoti_portfolio_unknown_type', code( $bad_type ) );
+check( 'refused type changes no title', 'Testi T', get_post_field( 'post_title', $typed_id ) );
+check( 'refused type keeps type', [ $type_name ], wp_get_object_terms( $typed_id, 'portfolio-type', [ 'fields' => 'names' ] ) );
+
+$typed_read = $get_ability->execute( [] );
+check( 'read has type groups', true, is_array( $typed_read['type_groups'] ?? null ) );
+check( 'read has apartment type', true, in_array( $type_name, array_merge( ...array_map( static fn( $g ) => array_column( $g['apartments'], 'type' ), $typed_read['groups'] ?? [] ) ), true ) );
+$mine = $get_ability->execute( [ 'owner' => $owner_name ] );
+check( 'owner filter type groups match owner count', $mine['combined']['count'] ?? -1, array_sum( array_map( static fn( $g ) => (int) $g['totals']['count'], $mine['type_groups'] ?? [] ) ) );
+
+if ( is_array( $type_term ) ) {
+	wp_delete_term( (int) $type_term['term_id'], 'portfolio-type' );
+}
+
 // Exposure: MCP only, never a chat tool or REST ability.
 foreach ( [ 'get-portfolio', 'create-portfolio-apartment', 'update-portfolio-apartment' ] as $slug ) {
 	$ability = wp_get_ability( 'ketunkoti/' . $slug );

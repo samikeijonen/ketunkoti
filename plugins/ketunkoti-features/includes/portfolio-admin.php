@@ -98,8 +98,10 @@ function get_portfolio_overview(): array {
 	$by_owner = [];
 
 	foreach ( $posts as $post ) {
-		$terms = get_the_terms( $post->ID, PORTFOLIO_OWNER_TAXONOMY );
-		$owner = ( is_array( $terms ) && ! empty( $terms ) ) ? $terms[0]->name : PORTFOLIO_NO_OWNER;
+		$terms      = get_the_terms( $post->ID, PORTFOLIO_OWNER_TAXONOMY );
+		$owner      = ( is_array( $terms ) && ! empty( $terms ) ) ? $terms[0]->name : PORTFOLIO_NO_OWNER;
+		$type_terms = get_the_terms( $post->ID, PORTFOLIO_TYPE_TAXONOMY );
+		$type       = ( is_array( $type_terms ) && ! empty( $type_terms ) ) ? $type_terms[0]->name : PORTFOLIO_NO_TYPE;
 
 		if ( ! isset( $by_owner[ $owner ] ) ) {
 			$by_owner[ $owner ] = [
@@ -116,6 +118,7 @@ function get_portfolio_overview(): array {
 				'id'     => (int) $post->ID,
 				'title'  => $title,
 				'status' => $post->post_status,
+				'type'   => $type,
 			];
 			continue;
 		}
@@ -125,6 +128,7 @@ function get_portfolio_overview(): array {
 		$by_owner[ $owner ]['apartments'][] = [
 			'id'               => (int) $post->ID,
 			'title'            => $title,
+			'type'             => $type,
 			'fields'           => $fields,
 			'results'          => calculate_portfolio_apartment( $fields ),
 			'loan_check_stale' => is_portfolio_loan_check_stale( $fields['portfolio_company_loan_checked'], $now ),
@@ -141,10 +145,12 @@ function get_portfolio_overview(): array {
 
 	$groups    = [];
 	$all_field = [];
+	$counted   = [];
 
 	foreach ( $names as $name ) {
 		$apartment_fields = wp_list_pluck( $by_owner[ $name ]['apartments'], 'fields' );
 		$all_field        = array_merge( $all_field, $apartment_fields );
+		$counted          = array_merge( $counted, $by_owner[ $name ]['apartments'] );
 
 		$groups[] = [
 			'name'       => (string) $name,
@@ -155,9 +161,67 @@ function get_portfolio_overview(): array {
 	}
 
 	return [
-		'combined' => calculate_portfolio_totals( $all_field ),
-		'groups'   => $groups,
+		'combined'    => calculate_portfolio_totals( $all_field ),
+		'groups'      => $groups,
+		'type_groups' => get_portfolio_type_groups( $counted ),
 	];
+}
+
+/**
+ * Groups counted apartments by their type and sums each group.
+ *
+ * Groups follow the type terms by term ID, oldest first, so the order is the
+ * order the types were created in (Yksiö, Kaksio, Kolmio), not the alphabet.
+ * A type name that no longer has a term sorts after the known types, and
+ * "Ei tyyppiä" is always last. Types without apartments are left out.
+ *
+ * @param array<int, array<string, mixed>> $apartments Counted apartments from the overview, with `type` and `fields`.
+ * @return list<array{name: string, totals: array<string, mixed>}> Type groups.
+ */
+function get_portfolio_type_groups( array $apartments ): array {
+	$by_type = [];
+
+	foreach ( $apartments as $apartment ) {
+		$type               = (string) ( $apartment['type'] ?? PORTFOLIO_NO_TYPE );
+		$by_type[ $type ][] = $apartment['fields'] ?? [];
+	}
+
+	$terms = get_terms(
+		[
+			'taxonomy'   => PORTFOLIO_TYPE_TAXONOMY,
+			'hide_empty' => false,
+			'orderby'    => 'term_id',
+			'order'      => 'ASC',
+			'fields'     => 'names',
+		]
+	);
+	$order = is_array( $terms ) ? array_flip( array_values( $terms ) ) : [];
+
+	$names = array_keys( $by_type );
+	usort(
+		$names,
+		static function ( $a, $b ) use ( $order ): int {
+			$rank_a = PORTFOLIO_NO_TYPE === $a ? PHP_INT_MAX : ( $order[ $a ] ?? PHP_INT_MAX - 1 );
+			$rank_b = PORTFOLIO_NO_TYPE === $b ? PHP_INT_MAX : ( $order[ $b ] ?? PHP_INT_MAX - 1 );
+
+			if ( $rank_a !== $rank_b ) {
+				return $rank_a <=> $rank_b;
+			}
+
+			return strnatcasecmp( (string) $a, (string) $b );
+		}
+	);
+
+	$groups = [];
+
+	foreach ( $names as $name ) {
+		$groups[] = [
+			'name'   => (string) $name,
+			'totals' => calculate_portfolio_totals( $by_type[ $name ] ),
+		];
+	}
+
+	return $groups;
 }
 
 /**
@@ -188,12 +252,18 @@ function format_portfolio_cell_number( $number, int $decimals = 1 ): string {
 }
 
 /**
- * Returns the HTML of the summary table.
+ * Returns the HTML of a summary table: one row per group and the total row.
  *
- * @param array<string, mixed> $overview Overview data.
+ * @param array<string, mixed> $overview   Overview data.
+ * @param string               $groups_key `groups` for the owners, `type_groups` for the apartment types.
  * @return string Escaped HTML.
  */
-function get_portfolio_summary_html( array $overview ): string {
+function get_portfolio_summary_html( array $overview, string $groups_key = 'groups' ): string {
+	$by_type    = 'type_groups' === $groups_key;
+	$caption_id = $by_type ? 'ketunkoti-portfolio-caption-types' : 'ketunkoti-portfolio-caption-summary';
+	$caption    = $by_type ? __( 'Asuntotyypeittäin', 'ketunkoti-features' ) : __( 'Salkun yhteenveto', 'ketunkoti-features' );
+	$row_label  = $by_type ? __( 'Asuntotyyppi', 'ketunkoti-features' ) : __( 'Omistaja', 'ketunkoti-features' );
+
 	// A list of [ label, totals, is total ] triples, so an owner named like a fixed row cannot overwrite it.
 	$rows   = [];
 	$header = [
@@ -203,19 +273,20 @@ function get_portfolio_summary_html( array $overview ): string {
 		__( 'Nettovarallisuus', 'ketunkoti-features' ),
 		__( 'Asuntojen arvo', 'ketunkoti-features' ),
 		__( 'Velkavipu', 'ketunkoti-features' ),
+		__( 'Kassavirta / kk', 'ketunkoti-features' ),
 	];
 
-	foreach ( $overview['groups'] as $group ) {
+	foreach ( (array) ( $overview[ $groups_key ] ?? [] ) as $group ) {
 		$rows[] = [ $group['name'], $group['totals'], false ];
 	}
 
 	// The combined row comes last, as the total row.
 	$rows[] = [ __( 'Yhteensä', 'ketunkoti-features' ), $overview['combined'], true ];
 
-	$html  = '<div class="ketunkoti-portfolio-scroll" style="overflow-x: auto;" tabindex="0" role="region" aria-labelledby="ketunkoti-portfolio-caption-summary">';
+	$html  = '<div class="ketunkoti-portfolio-scroll" style="overflow-x: auto;" tabindex="0" role="region" aria-labelledby="' . esc_attr( $caption_id ) . '">';
 	$html .= '<table class="ketunkoti-portfolio-table ketunkoti-portfolio-summary">';
-	$html .= '<caption id="ketunkoti-portfolio-caption-summary">' . esc_html__( 'Salkun yhteenveto', 'ketunkoti-features' ) . '</caption>';
-	$html .= '<thead><tr><td><span class="screen-reader-text">' . esc_html__( 'Omistaja', 'ketunkoti-features' ) . '</span></td>';
+	$html .= '<caption id="' . esc_attr( $caption_id ) . '">' . esc_html( $caption ) . '</caption>';
+	$html .= '<thead><tr><td><span class="screen-reader-text">' . esc_html( $row_label ) . '</span></td>';
 
 	foreach ( $header as $label ) {
 		$html .= '<th scope="col">' . esc_html( $label ) . '</th>';
@@ -230,7 +301,8 @@ function get_portfolio_summary_html( array $overview ): string {
 		$html .= '<td>' . esc_html( format_portfolio_euros( $totals['debts'] ) ) . '</td>';
 		$html .= '<td>' . esc_html( format_portfolio_euros( $totals['net_worth'] ) ) . '</td>';
 		$html .= '<td>' . esc_html( format_portfolio_euros( $totals['value'] ) ) . '</td>';
-		$html .= '<td>' . esc_html( format_portfolio_percent( $totals['leverage'] ) ) . '</td></tr>';
+		$html .= '<td>' . esc_html( format_portfolio_percent( $totals['leverage'] ) ) . '</td>';
+		$html .= '<td>' . esc_html( format_portfolio_euros( (float) $totals['cash_flow'] ) ) . '</td></tr>';
 	}
 
 	return $html . '</tbody></table></div>';
@@ -381,6 +453,10 @@ function get_portfolio_group_html( array $group, int $index = 0 ): string {
 function get_portfolio_overview_html( array $overview ): string {
 	$html = get_portfolio_snapshot_notice_html() . get_portfolio_snapshot_failure_notice_html() . get_portfolio_summary_html( $overview );
 
+	if ( ! empty( $overview['type_groups'] ) ) {
+		$html .= get_portfolio_summary_html( $overview, 'type_groups' );
+	}
+
 	if ( empty( $overview['groups'] ) ) {
 		$html .= '<p>' . esc_html__( 'Salkussa ei ole vielä asuntoja.', 'ketunkoti-features' ) . '</p>';
 	}
@@ -526,6 +602,7 @@ function get_portfolio_history_html( array $snapshots ): string {
 		__( 'Nettovarallisuus', 'ketunkoti-features' ),
 		__( 'Vapaata vakuutta', 'ketunkoti-features' ),
 		__( 'Velkavipu', 'ketunkoti-features' ),
+		__( 'Kassavirta / kk', 'ketunkoti-features' ),
 	];
 
 	$html .= '<div class="ketunkoti-portfolio-scroll" style="overflow-x: auto;" tabindex="0" role="region" aria-labelledby="ketunkoti-portfolio-caption-history">';
@@ -566,6 +643,13 @@ function get_portfolio_history_html( array $snapshots ): string {
 
 			$html .= '</td>';
 		}
+
+		// Cash flow is derived from rent and charges in totals stored before it existed.
+		$html .= get_portfolio_history_money_cell_html(
+			[ 'cash_flow' => get_portfolio_cash_flow( $totals ) ],
+			null !== $previous ? [ 'cash_flow' => get_portfolio_cash_flow( $previous ) ] : null,
+			'cash_flow'
+		);
 
 		$html .= '</tr>';
 	}

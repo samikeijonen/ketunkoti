@@ -24,10 +24,13 @@ use function Ketunkoti\get_portfolio_field_values;
 use function Ketunkoti\get_portfolio_fields;
 use function Ketunkoti\get_portfolio_overview;
 use function Ketunkoti\get_portfolio_overview_html;
+use function Ketunkoti\get_portfolio_summary_html;
+use function Ketunkoti\get_portfolio_type_groups;
 use function Ketunkoti\is_portfolio_loan_check_stale;
 use function Ketunkoti\render_portfolio_meta_box;
 use function Ketunkoti\save_portfolio_meta_box;
 use function Ketunkoti\set_portfolio_owner;
+use function Ketunkoti\set_portfolio_type;
 use function Ketunkoti\validate_portfolio_fields;
 
 // Only runnable through WP-CLI, never over HTTP.
@@ -401,6 +404,93 @@ check( 'calculated line', true, str_contains( $html, 'Nettoarvo' ) && str_contai
 check( 'meta box hooked', 10, has_action( 'add_meta_boxes_portfolio', 'Ketunkoti\\add_portfolio_meta_box' ) );
 check( 'save hooked', 10, has_action( 'save_post_portfolio', 'Ketunkoti\\save_portfolio_meta_box' ) );
 
+// Checks: type.
+$type_tax = get_taxonomy( 'portfolio-type' );
+check( 'type taxonomy registered', true, (bool) $type_tax );
+check( 'type taxonomy not public', false, $type_tax ? $type_tax->public : null );
+check( 'type taxonomy not in REST', false, $type_tax ? $type_tax->show_in_rest : null );
+check( 'type terms need manage_options', 'manage_options', $type_tax ? $type_tax->cap->assign_terms : null );
+
+$type_ids = [];
+foreach ( [ 'Testityyppi A', 'Testityyppi B' ] as $type_name ) {
+	$inserted               = wp_insert_term( $type_name, 'portfolio-type' );
+	$type_ids[ $type_name ] = is_array( $inserted ) ? (int) $inserted['term_id'] : 0;
+
+	$GLOBALS['ketunkoti_test_terms'][] = [
+		'id'       => $type_ids[ $type_name ],
+		'taxonomy' => 'portfolio-type',
+	];
+}
+$type_count = (int) wp_count_terms(
+	[
+		'taxonomy'   => 'portfolio-type',
+		'hide_empty' => false,
+	]
+);
+
+check( 'type set by name', $type_ids['Testityyppi A'], set_portfolio_type( $id, 'Testityyppi A' ) );
+check( 'type set by slug', $type_ids['Testityyppi B'], set_portfolio_type( $id, 'testityyppi-b' ) );
+check( 'only one type', 1, count( wp_get_object_terms( $id, 'portfolio-type' ) ) );
+$unknown_type = set_portfolio_type( $id, 'Ei olemassa' );
+check( 'unknown type refused', 'ketunkoti_portfolio_unknown_type', is_wp_error( $unknown_type ) ? $unknown_type->get_error_code() : null );
+check( 'unknown type keeps the earlier type', 'Testityyppi B', wp_get_object_terms( $id, 'portfolio-type' )[0]->name );
+check(
+	'unknown type creates no term',
+	$type_count,
+	(int) wp_count_terms(
+		[
+			'taxonomy'   => 'portfolio-type',
+			'hide_empty' => false,
+		]
+	)
+);
+check( 'empty type clears', 0, set_portfolio_type( $id, '' ) );
+check( 'cleared type has no terms', [], wp_get_object_terms( $id, 'portfolio-type' ) );
+
+// Type radios in the meta box: one per type, plus "Ei tyyppiä"; no free text.
+set_portfolio_type( $id, 'Testityyppi A' );
+ob_start();
+render_portfolio_meta_box( get_post( $id ) );
+$type_html = ob_get_clean();
+check( 'type radio per term', 2, preg_match_all( '#name="portfolio_type" value="testityyppi-[ab]"#', $type_html ) );
+check( 'no type radio', true, 1 === preg_match( '#name="portfolio_type" value=""#', $type_html ) && str_contains( $type_html, 'Ei tyyppiä' ) );
+check( 'stored type checked', true, 1 === preg_match( '#name="portfolio_type" value="testityyppi-a"[^>]*checked#', $type_html ) );
+check( 'no new type input', false, str_contains( $type_html, 'portfolio_type_new' ) );
+check( 'type legend', true, str_contains( $type_html, 'Asuntotyyppi</strong></legend>' ) );
+
+// Type save through the meta box.
+$_POST = [
+	'ketunkoti_portfolio_nonce' => wp_create_nonce( 'ketunkoti_portfolio_save' ),
+	'portfolio_type'            => 'testityyppi-b',
+];
+save_portfolio_meta_box( $id );
+check( 'meta box saved type', 'Testityyppi B', wp_get_object_terms( $id, 'portfolio-type' )[0]->name );
+
+$_POST['portfolio_type'] = 'ei-olemassa';
+save_portfolio_meta_box( $id );
+check( 'meta box unknown type keeps type', 'Testityyppi B', wp_get_object_terms( $id, 'portfolio-type' )[0]->name );
+check( 'meta box unknown type leaves notice', true, (bool) get_transient( 'ketunkoti_portfolio_error_' . $admin ) );
+delete_transient( 'ketunkoti_portfolio_error_' . $admin );
+
+$_POST = [
+	'ketunkoti_portfolio_nonce' => wp_create_nonce( 'ketunkoti_portfolio_save' ),
+	'portfolio_area'            => '88',
+	'portfolio_type'            => [ 'x' ],
+];
+save_portfolio_meta_box( $id );
+check( 'tampered type writes nothing', 46.5, get_portfolio_field_values( $id )['portfolio_area'] );
+check( 'tampered type keeps type', 'Testityyppi B', wp_get_object_terms( $id, 'portfolio-type' )[0]->name );
+delete_transient( 'ketunkoti_portfolio_error_' . $admin );
+delete_transient( 'ketunkoti_portfolio_input_' . $admin );
+
+$_POST = [
+	'ketunkoti_portfolio_nonce' => wp_create_nonce( 'ketunkoti_portfolio_save' ),
+	'portfolio_type'            => '',
+];
+save_portfolio_meta_box( $id );
+check( 'meta box clears type', [], wp_get_object_terms( $id, 'portfolio-type' ) );
+$_POST = [];
+
 // Overview page. Clear fixtures of the earlier checks so the counts are exact.
 foreach ( $GLOBALS['ketunkoti_test_posts'] as $old_post_id ) {
 	wp_delete_post( $old_post_id, true );
@@ -541,6 +631,67 @@ check( 'summary total row shows count', true, 1 === preg_match( '#<th scope="row
 check( 'empty summary count zero', true, str_contains( $empty, '<th scope="row">Yhteensä</th><td>0</td>' ) );
 check( 'summary has one total row', 1, substr_count( $summary, 'ketunkoti-portfolio-total' ) );
 check( 'summary keeps combined and owner rows', true, preg_match_all( '#<th scope="row">Yhteensä</th>#', substr( $html4, 0, (int) strpos( $html4, '</table>' ) ) ) >= 2 );
+
+// Type groups and cash flow. Fresh fixtures so the counts are exact.
+foreach ( $GLOBALS['ketunkoti_test_posts'] as $old_post_id ) {
+	wp_delete_post( $old_post_id, true );
+}
+$GLOBALS['ketunkoti_test_posts'] = [];
+
+// Created in the order A, C, B: groups follow term ID, not the name.
+$group_types = [];
+foreach ( [ 'Grouptype A', 'Grouptype C', 'Grouptype B' ] as $type_name ) {
+	$inserted                  = wp_insert_term( $type_name, 'portfolio-type' );
+	$group_types[ $type_name ] = (int) $inserted['term_id'];
+
+	$GLOBALS['ketunkoti_test_terms'][] = [
+		'id'       => $group_types[ $type_name ],
+		'taxonomy' => 'portfolio-type',
+	];
+}
+
+$second_owner                      = wp_insert_term( 'Overview test owner B', 'portfolio-owner' );
+$GLOBALS['ketunkoti_test_terms'][] = [
+	'id'       => $second_owner['term_id'],
+	'taxonomy' => 'portfolio-owner',
+];
+
+$t1 = create_test_portfolio( 'Type apartment one' );
+$t2 = create_test_portfolio( 'Type apartment two' );
+$t3 = create_test_portfolio( 'Type apartment three' );
+wp_set_object_terms( $t1, [ $group_types['Grouptype B'] ], 'portfolio-type' );
+wp_set_object_terms( $t2, [ $group_types['Grouptype A'] ], 'portfolio-type' );
+wp_set_object_terms( $t1, [ (int) $overview_owner['term_id'] ], 'portfolio-owner' );
+wp_set_object_terms( $t2, [ (int) $second_owner['term_id'] ], 'portfolio-owner' );
+wp_set_object_terms( $t3, [ (int) $second_owner['term_id'] ], 'portfolio-owner' );
+update_post_meta( $t1, 'portfolio_rent', '700' );
+update_post_meta( $t1, 'portfolio_charges', '500' );
+update_post_meta( $t2, 'portfolio_rent', '900' );
+update_post_meta( $t2, 'portfolio_charges', '1400' );
+
+$ot = get_portfolio_overview();
+check( 'type groups in term ID order, no type last', [ 'Grouptype A', 'Grouptype B', 'Ei tyyppiä' ], wp_list_pluck( $ot['type_groups'], 'name' ) );
+check( 'apartment carries type', 'Grouptype B', $ot['groups'][0]['apartments'][0]['type'] );
+check( 'type group count', 1, $ot['type_groups'][0]['totals']['count'] );
+check( 'type group cash flow', -500.0, $ot['type_groups'][0]['totals']['cash_flow'] );
+check( 'type counts sum to combined', $ot['combined']['count'], array_sum( array_map( static fn( $g ) => $g['totals']['count'], $ot['type_groups'] ) ) );
+check( 'combined cash flow', -300.0, $ot['combined']['cash_flow'] );
+
+$owner_b = array_values( array_filter( $ot['groups'], static fn( $g ) => 'Overview test owner B' === $g['name'] ) )[0];
+check( 'type groups of one owner', [ 'Grouptype A', 'Ei tyyppiä' ], wp_list_pluck( get_portfolio_type_groups( $owner_b['apartments'] ), 'name' ) );
+
+$summary_html = get_portfolio_summary_html( $ot );
+check( 'summary has cash flow column', true, str_contains( $summary_html, '<th scope="col">Kassavirta / kk</th>' ) );
+check( 'summary combined cash flow cell', true, str_contains( $summary_html, "<td>\u{2212}300\u{00A0}€</td></tr></tbody>" ) );
+$type_html = get_portfolio_summary_html( $ot, 'type_groups' );
+check( 'type summary caption', true, str_contains( $type_html, '>Asuntotyypeittäin</caption>' ) );
+check( 'type summary row header label', true, str_contains( $type_html, '<span class="screen-reader-text">Asuntotyyppi</span>' ) );
+check( 'type summary lists types', true, str_contains( $type_html, '<th scope="row">Grouptype A</th>' ) && ! str_contains( $type_html, 'Overview test owner B' ) );
+check( 'type summary caption ids differ', false, str_contains( $type_html, 'ketunkoti-portfolio-caption-summary"' ) );
+
+$full_html = get_portfolio_overview_html( $ot );
+$first_end = (int) strpos( $full_html, '</table>' );
+check( 'type table right after the summary', true, false !== $first_end && 1 === preg_match( '#^</table></div><div[^>]*><table[^>]*><caption[^>]*>Asuntotyypeittäin</caption>#', substr( $full_html, $first_end ) ) );
 
 // Teardown.
 teardown_test_data();
