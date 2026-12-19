@@ -273,7 +273,6 @@ function get_portfolio_summary_html( array $overview, string $groups_key = 'grou
 		__( 'Nettovarallisuus', 'ketunkoti-features' ),
 		__( 'Asuntojen arvo', 'ketunkoti-features' ),
 		__( 'Velkavipu', 'ketunkoti-features' ),
-		__( 'Kassavirta ennen pääomavastiketta / kk', 'ketunkoti-features' ),
 		__( 'Pääomavastike / kk', 'ketunkoti-features' ),
 		__( 'Kassavirta / kk', 'ketunkoti-features' ),
 	];
@@ -305,7 +304,6 @@ function get_portfolio_summary_html( array $overview, string $groups_key = 'grou
 		$html .= '<td>' . esc_html( format_portfolio_euros( $totals['value'] ) ) . '</td>';
 		$html .= '<td>' . esc_html( format_portfolio_percent( $totals['leverage'] ) ) . '</td>';
 		// Null when an apartment's charge split is not entered: a dash, never a partial sum.
-		$html .= '<td>' . esc_html( format_portfolio_cell_euros( $totals['operating_cash_flow'] ?? null ) ) . '</td>';
 		$html .= '<td>' . esc_html( format_portfolio_cell_euros( $totals['capital_charges'] ?? null ) ) . '</td>';
 		$html .= '<td>' . esc_html( format_portfolio_euros( (float) $totals['cash_flow'] ) ) . '</td></tr>';
 	}
@@ -610,7 +608,6 @@ function get_portfolio_history_html( array $snapshots ): string {
 		__( 'Nettovarallisuus', 'ketunkoti-features' ),
 		__( 'Vapaata vakuutta', 'ketunkoti-features' ),
 		__( 'Velkavipu', 'ketunkoti-features' ),
-		__( 'Kassavirta ennen pääomavastiketta / kk', 'ketunkoti-features' ),
 		__( 'Kassavirta / kk', 'ketunkoti-features' ),
 	];
 
@@ -652,13 +649,6 @@ function get_portfolio_history_html( array $snapshots ): string {
 
 			$html .= '</td>';
 		}
-
-		// Totals stored before the charge split have no operating cash flow: a dash.
-		$html .= get_portfolio_history_money_cell_html(
-			[ 'operating_cash_flow' => get_portfolio_operating_cash_flow( $totals ) ],
-			null !== $previous ? [ 'operating_cash_flow' => get_portfolio_operating_cash_flow( $previous ) ] : null,
-			'operating_cash_flow'
-		);
 
 		// Cash flow is derived from rent and charges in totals stored before it existed.
 		$html .= get_portfolio_history_money_cell_html(

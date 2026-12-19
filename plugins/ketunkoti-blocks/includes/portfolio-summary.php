@@ -60,7 +60,6 @@ function get_portfolio_summary_table_html( array $summary, string $caption_id, s
 		__( 'Nettovarallisuus', 'ketunkoti-blocks' ),
 		__( 'Asuntojen arvo', 'ketunkoti-blocks' ),
 		__( 'Velkavipu', 'ketunkoti-blocks' ),
-		__( 'Kassavirta ennen pääomavastiketta / kk', 'ketunkoti-blocks' ),
 		__( 'Kassavirta / kk', 'ketunkoti-blocks' ),
 	];
 
@@ -93,7 +92,6 @@ function get_portfolio_summary_table_html( array $summary, string $caption_id, s
 		$html .= '<td>' . esc_html( format_portfolio_snapshot_euros( $totals, 'net_worth' ) ) . '</td>';
 		$html .= '<td>' . esc_html( format_portfolio_snapshot_euros( $totals, 'value' ) ) . '</td>';
 		$html .= '<td>' . esc_html( format_portfolio_snapshot_leverage( $totals ) ) . '</td>';
-		$html .= '<td>' . esc_html( format_portfolio_snapshot_euros( $totals, 'operating_cash_flow' ) ) . '</td>';
 		$html .= '<td>' . esc_html( format_portfolio_snapshot_euros( $totals, 'cash_flow' ) ) . '</td></tr>';
 	}
 

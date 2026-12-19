@@ -231,7 +231,7 @@ check( 'fields labelled', true, isset( $apartment['fields']['portfolio_bank_loan
 check( 'labelled value', 5000.0, $apartment['fields']['portfolio_bank_loan']['value'] ?? null );
 check( 'total charges labelled', 'Vastikkeet yhteensä (€/kk)', $apartment['fields']['portfolio_charges']['label'] ?? null );
 check( 'total charges value', 550.5, $apartment['fields']['portfolio_charges']['value'] ?? null );
-check( 'totals carry operating cash flow', true, array_key_exists( 'operating_cash_flow', $get['combined'] ?? [] ) );
+check( 'totals carry no operating cash flow', false, array_key_exists( 'operating_cash_flow', $get['combined'] ?? [] ) );
 
 $by_slug = $get_ability->execute( [ 'owner' => sanitize_title( 'Toinen ' . $owner_name ) ] );
 check( 'owner matched by slug', 1, $by_slug['combined']['count'] ?? null );

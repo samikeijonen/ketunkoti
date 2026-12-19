@@ -25,6 +25,15 @@ their large capital charge. With the split, the figures show it.
 - The public block shows both cash flows; the capital charge as its own
   column only in wp-admin (my proposal, approved with the spec).
 
+- Sami (2026-12-19, after the build): the cash flow before the capital
+  charge ("Kassavirta ennen pääomavastiketta", `operating_cash_flow`) is
+  taken out for now. The capital charge mixes amortisation and interest, and
+  without the interest share the figure would look better than it is. It also
+  let the capital charge be worked out publicly from the two cash flows. The
+  split fields, the capital charge column in wp-admin and the split totals
+  stay. The sections below that mention the operating cash flow describe the
+  first build and are superseded on this point.
+
 ## What gets built
 
 ### Fields

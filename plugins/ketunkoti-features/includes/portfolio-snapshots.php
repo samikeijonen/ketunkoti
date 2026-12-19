@@ -234,8 +234,7 @@ function build_portfolio_snapshot_apartment( int $id, string $title, string $own
  * Version 2 (2026-12-19) adds each apartment's `type` and the `type_groups`
  * totals; version 1 snapshots have neither. Version 3 (2026-12-19) adds the
  * charge split: each apartment's `maintenance_charge` and `capital_charge`
- * and the totals' `maintenance_charges`, `capital_charges` and
- * `operating_cash_flow`.
+ * and the totals' `maintenance_charges` and `capital_charges`.
  *
  * @return array<string, mixed> Snapshot data, shape version 3.
  */
@@ -512,12 +511,11 @@ function get_portfolio_public_groups( $stored ): array {
  * that was not stored. Free collateral is left out on purpose (Sami,
  * 2026-12-19): it is not public for now. Cash flow is public, but rent and
  * charges themselves are not: cash flow is derived from them for snapshots
- * stored before it existed. The cash flow before the capital charge is public
- * too, but the hoitovastike and pääomavastike sums are not; it is null for
- * snapshots stored before the charge split.
+ * stored before it existed. The hoitovastike and pääomavastike sums are not
+ * public.
  *
  * @param mixed $totals Stored totals array; anything else gives all nulls.
- * @return array{count: int|null, debts: float|null, net_worth: float|null, value: float|null, leverage: float|null, cash_flow: float|null, operating_cash_flow: float|null} Summary figures.
+ * @return array{count: int|null, debts: float|null, net_worth: float|null, value: float|null, leverage: float|null, cash_flow: float|null} Summary figures.
  */
 function get_portfolio_public_totals( $totals ): array {
 	$totals = is_array( $totals ) ? $totals : [];
@@ -529,8 +527,7 @@ function get_portfolio_public_totals( $totals ): array {
 		$public[ $key ] = isset( $totals[ $key ] ) && is_numeric( $totals[ $key ] ) ? (float) $totals[ $key ] : null;
 	}
 
-	$public['cash_flow']           = get_portfolio_cash_flow( $totals );
-	$public['operating_cash_flow'] = get_portfolio_operating_cash_flow( $totals );
+	$public['cash_flow'] = get_portfolio_cash_flow( $totals );
 
 	return $public;
 }

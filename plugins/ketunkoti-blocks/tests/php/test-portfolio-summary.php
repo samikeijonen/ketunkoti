@@ -54,18 +54,16 @@ function check( string $name, $expected, $actual ): void {
  * @param float|null $net_worth       Net worth.
  * @param float|null $leverage        Leverage ratio.
  * @param float|null $cash_flow       Monthly cash flow.
- * @param float|null $operating_cash_flow Cash flow before the capital charge, or null.
  * @return array<string, int|float|null> Totals.
  */
-function make_totals( ?int $count, ?float $value, ?float $debts, ?float $net_worth, ?float $leverage, ?float $cash_flow = null, ?float $operating_cash_flow = null ): array {
+function make_totals( ?int $count, ?float $value, ?float $debts, ?float $net_worth, ?float $leverage, ?float $cash_flow = null ): array {
 	return [
-		'count'               => $count,
-		'debts'               => $debts,
-		'net_worth'           => $net_worth,
-		'value'               => $value,
-		'leverage'            => $leverage,
-		'cash_flow'           => $cash_flow,
-		'operating_cash_flow' => $operating_cash_flow,
+		'count'     => $count,
+		'debts'     => $debts,
+		'net_worth' => $net_worth,
+		'value'     => $value,
+		'leverage'  => $leverage,
+		'cash_flow' => $cash_flow,
 	];
 }
 
@@ -76,7 +74,7 @@ $summary = [
 	'groups'      => [
 		[
 			'name'   => 'Owner <A> & Co',
-			'totals' => make_totals( 2, 400000.0, 150000.0, 250123.75, 0.375, -1234.4, 845.0 ),
+			'totals' => make_totals( 2, 400000.0, 150000.0, 250123.75, 0.375, -1234.4 ),
 		],
 		[
 			'name'   => 'Owner B',
@@ -100,15 +98,14 @@ check( 'date in site timezone', true, str_contains( $html, 'Tilanne 1.12.2026' )
 check( 'owner name escaped', true, str_contains( $html, '<th scope="row">Owner &lt;A&gt; &amp; Co</th>' ) );
 check( 'euros whole, nbsp', true, str_contains( $html, "<td>250\u{00A0}124\u{00A0}€</td>" ) );
 check( 'leverage percent', true, str_contains( $html, "<td>37,5\u{00A0}%</td>" ) );
-check( 'missing figures are dashes', 7, preg_match( '/Owner B<\/th>(.*?)<\/tr>/s', $html, $owner_b ) ? substr_count( $owner_b[1], '<td>–</td>' ) : 0 );
+check( 'missing figures are dashes', 6, preg_match( '/Owner B<\/th>(.*?)<\/tr>/s', $html, $owner_b ) ? substr_count( $owner_b[1], '<td>–</td>' ) : 0 );
 check( 'no free collateral column', false, str_contains( $html, 'Vapaata vakuutta' ) );
 check( 'total row last', true, strrpos( $html, 'Yhteensä' ) > strrpos( $html, 'Owner B' ) );
 check( 'total row class', true, str_contains( $html, 'class="wp-block-ketunkoti-portfolio-summary__total"><th scope="row">Yhteensä</th>' ) );
-check( 'seven column headers', 7, substr_count( $html, '<th scope="col">' ) );
+check( 'six column headers', 6, substr_count( $html, '<th scope="col">' ) );
 check( 'cash flow is the last column', true, str_contains( $html, '<th scope="col">Kassavirta / kk</th></tr>' ) );
-check( 'operating cash flow before cash flow', true, str_contains( $html, '<th scope="col">Kassavirta ennen pääomavastiketta / kk</th><th scope="col">Kassavirta / kk</th>' ) );
-check( 'operating cash flow cell', true, str_contains( $html, "<td>845\u{00A0}€</td><td>\u{2212}1\u{00A0}234\u{00A0}€</td></tr>" ) );
-check( 'rows have seven cells', 7, preg_match( '/Owner &lt;A&gt; &amp; Co<\/th>(.*?)<\/tr>/s', $html, $owner_a ) ? substr_count( $owner_a[1], '<td>' ) : 0 );
+check( 'no operating cash flow column', false, str_contains( $html, 'ennen pääomavastiketta' ) );
+check( 'rows have six cells', 6, preg_match( '/Owner &lt;A&gt; &amp; Co<\/th>(.*?)<\/tr>/s', $html, $owner_a ) ? substr_count( $owner_a[1], '<td>' ) : 0 );
 check( 'cash flow cell with minus sign', true, str_contains( $html, "<td>\u{2212}1\u{00A0}234\u{00A0}€</td></tr>" ) );
 check( 'owner table has no type rows', false, str_contains( $html, 'Type One' ) );
 check( 'owner header for screen readers', true, str_contains( $html, '<td><span class="screen-reader-text">Omistaja</span></td>' ) );

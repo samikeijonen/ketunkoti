@@ -53,7 +53,7 @@ final class Portfolio_Abilities {
 			'ketunkoti/get-portfolio',
 			[
 				'label'               => __( 'Get portfolio', 'ketunkoti-ai' ),
-				'description'         => __( 'Returns the private apartment portfolio (Salkku): per owner the published and private apartments with every field (label and value) and the calculated results, the drafts, pending and scheduled apartments (each with a status) that are left out of the totals, and the totals per owner (groups), per apartment type (type_groups) and combined. Totals include cash_flow: rent minus charges per month, and operating_cash_flow: rent minus maintenance charges (hoitovastike), null when the charge split of an apartment is not entered. The portfolio_charges of each apartment is its total charges, derived from the hoitovastike and pääomavastike fields (not writable). Pass owner (name or slug) to get one owner only; combined is then that owner\'s totals. Read-only.', 'ketunkoti-ai' ),
+				'description'         => __( 'Returns the private apartment portfolio (Salkku): per owner the published and private apartments with every field (label and value) and the calculated results, the drafts, pending and scheduled apartments (each with a status) that are left out of the totals, and the totals per owner (groups), per apartment type (type_groups) and combined. Totals include cash_flow: rent minus charges per month. The portfolio_charges of each apartment is its total charges, derived from the hoitovastike and pääomavastike fields (not writable). Pass owner (name or slug) to get one owner only; combined is then that owner\'s totals. Read-only.', 'ketunkoti-ai' ),
 				'input_schema'        => [
 					'type'                 => 'object',
 					'additionalProperties' => false,
@@ -115,7 +115,7 @@ final class Portfolio_Abilities {
 				'ketunkoti/get-portfolio-history',
 				[
 					'label'               => __( 'Get portfolio history', 'ketunkoti-ai' ),
-					'description'         => __( 'Returns the monthly frozen snapshots of the private apartment portfolio (Salkku), oldest month first: month, taken_at, trigger, combined totals, the totals per owner (groups) and, from December 2026 on, per apartment type (type_groups, left out with owner). Figures are as they were when the snapshot was saved. Totals carry cash_flow (rent minus charges) and operating_cash_flow (rent minus maintenance charges), the latter null for months saved before the charge split (December 2026). Pass from and/or to (YYYY-MM) to limit the months, owner (name or slug, also a name an owner had earlier) to get that owner only; combined is then that owner\'s totals, zero when the owner had no apartments that month. Pass include_apartments to add the apartments of each month (large). Read-only.', 'ketunkoti-ai' ),
+					'description'         => __( 'Returns the monthly frozen snapshots of the private apartment portfolio (Salkku), oldest month first: month, taken_at, trigger, combined totals, the totals per owner (groups) and, from December 2026 on, per apartment type (type_groups, left out with owner). Figures are as they were when the snapshot was saved. Totals carry cash_flow: rent minus charges per month. Pass from and/or to (YYYY-MM) to limit the months, owner (name or slug, also a name an owner had earlier) to get that owner only; combined is then that owner\'s totals, zero when the owner had no apartments that month. Pass include_apartments to add the apartments of each month (large). Read-only.', 'ketunkoti-ai' ),
 					'input_schema'        => [
 						'type'                 => 'object',
 						'additionalProperties' => false,
@@ -558,15 +558,13 @@ final class Portfolio_Abilities {
 	}
 
 	/**
-	 * Adds the monthly cash flows to stored totals that were saved before they existed.
+	 * Adds the monthly cash flow to stored totals that were saved before it existed.
 	 *
-	 * The cash flow is derived from the stored rent and charges, null when
-	 * either is missing. The cash flow before the capital charge cannot be
-	 * derived, so it is null for totals stored before the charge split. An
-	 * older features plugin without the helpers leaves the totals as stored.
+	 * Derived from the stored rent and charges, null when either is missing.
+	 * An older features plugin without the helper leaves the totals as stored.
 	 *
 	 * @param mixed $totals Stored totals.
-	 * @return mixed The totals with `cash_flow` and `operating_cash_flow`, or the input when it is not an array.
+	 * @return mixed The totals with `cash_flow`, or the input when it is not an array.
 	 */
 	private static function with_cash_flow( $totals ) {
 		if ( ! is_array( $totals ) || ! function_exists( 'Ketunkoti\get_portfolio_cash_flow' ) ) {
@@ -574,10 +572,6 @@ final class Portfolio_Abilities {
 		}
 
 		$totals['cash_flow'] = \Ketunkoti\get_portfolio_cash_flow( $totals );
-
-		if ( function_exists( 'Ketunkoti\get_portfolio_operating_cash_flow' ) ) {
-			$totals['operating_cash_flow'] = \Ketunkoti\get_portfolio_operating_cash_flow( $totals );
-		}
 
 		return $totals;
 	}

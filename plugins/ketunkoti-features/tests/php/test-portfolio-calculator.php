@@ -20,7 +20,6 @@ use function Ketunkoti\format_portfolio_euros;
 use function Ketunkoti\get_portfolio_apartment_charges;
 use function Ketunkoti\is_portfolio_charge_split_known;
 use function Ketunkoti\get_portfolio_cash_flow;
-use function Ketunkoti\get_portfolio_operating_cash_flow;
 use function Ketunkoti\format_portfolio_percent;
 
 // Only runnable through WP-CLI, never over HTTP.
@@ -153,7 +152,7 @@ $split   = calculate_portfolio_totals( [ $split_a, $split_b ] );
 check( 'maintenance charges summed', 700.0, $split['maintenance_charges'] ?? null );
 check( 'capital charges summed', 800.0, $split['capital_charges'] ?? null );
 check( 'split charges total', 1500.0, $split['charges'] );
-check( 'operating cash flow', 1100.0, $split['operating_cash_flow'] ?? null );
+check( 'no operating cash flow (removed for now)', false, array_key_exists( 'operating_cash_flow', $split ) );
 check( 'cash flow after capital charge', 300.0, $split['cash_flow'] );
 
 $mixed = calculate_portfolio_totals(
@@ -166,7 +165,7 @@ $mixed = calculate_portfolio_totals(
 		],
 	]
 );
-check( 'mixed group unknown split', [ true, null, null, null ], [ array_key_exists( 'operating_cash_flow', $mixed ), $mixed['maintenance_charges'] ?? null, $mixed['capital_charges'] ?? null, $mixed['operating_cash_flow'] ?? null ] );
+check( 'mixed group unknown split', [ true, null, null ], [ array_key_exists( 'capital_charges', $mixed ), $mixed['maintenance_charges'] ?? null, $mixed['capital_charges'] ?? null ] );
 check( 'mixed group charges complete', 2000.0, $mixed['charges'] );
 check( 'mixed group cash flow complete', 400.0, $mixed['cash_flow'] );
 
@@ -179,23 +178,12 @@ $one_field = calculate_portfolio_totals(
 	]
 );
 check( 'one field entered capital zero', 0.0, $one_field['capital_charges'] ?? null );
-check( 'one field entered operating', 450.0, $one_field['operating_cash_flow'] ?? null );
+check( 'one field entered maintenance', 250.0, $one_field['maintenance_charges'] ?? null );
 
 $empty = calculate_portfolio_totals( [] );
-check( 'empty split totals zero', [ 0.0, 0.0, 0.0 ], [ $empty['maintenance_charges'] ?? null, $empty['capital_charges'] ?? null, $empty['operating_cash_flow'] ?? null ] );
+check( 'empty split totals zero', [ 0.0, 0.0 ], [ $empty['maintenance_charges'] ?? null, $empty['capital_charges'] ?? null ] );
 
-check( 'stored operating cash flow', -12.5, get_portfolio_operating_cash_flow( [ 'operating_cash_flow' => -12.5 ] ) );
-check(
-	'operating cash flow not derived',
-	null,
-	get_portfolio_operating_cash_flow(
-		[
-			'rent'    => 1,
-			'charges' => 2,
-		]
-	)
-);
-check( 'operating cash flow non-array', null, get_portfolio_operating_cash_flow( 'x' ) );
+check( 'operating cash flow reader removed', false, function_exists( 'Ketunkoti\\get_portfolio_operating_cash_flow' ) );
 
 // Charges of one apartment: the split, else the legacy total.
 check( 'charges maintenance only', 300.0, get_portfolio_apartment_charges( [ 'portfolio_maintenance_charge' => 300 ] ) );

@@ -286,7 +286,7 @@ check( 'no area, year or floor stored', false, array_key_exists( 'area', $counte
 check( 'owner name stored', 'Snapshot test owner', $counted_row['owner'] );
 check( 'type stored', 'Snapshot test type', $counted_row['type'] );
 check( 'charge split stored', [ 250.0, 400.0, 650.0 ], [ $counted_row['maintenance_charge'] ?? null, $counted_row['capital_charge'] ?? null, $counted_row['charges'] ?? null ] );
-check( 'combined operating cash flow stored', 650.0, $data['combined']['operating_cash_flow'] ?? null );
+check( 'combined capital charges stored', 400.0, $data['combined']['capital_charges'] ?? null );
 check( 'draft type label', 'Ei tyyppiä', $rows[ $draft_id ]['type'] );
 check( 'counted flag', true, $counted_row['counted'] );
 check( 'counted debts', 50000.0, $counted_row['debts'] );
@@ -588,15 +588,7 @@ preg_match( '/2026-04<\/th>(.*?)<\/tr>/s', $cash_html, $cash_old_row );
 check( 'history derives cash flow', true, str_contains( $cash_old_row[1] ?? '', "<td>\u{2212}200\u{00A0}€</td>" ) );
 preg_match( '/2026-05<\/th>(.*?)<\/tr>/s', $cash_html, $cash_new_row );
 check( 'history cash flow change', true, str_contains( $cash_new_row[1] ?? '', "\u{2212}150\u{00A0}€ <span class=\"ketunkoti-portfolio-change\">(+50\u{00A0}€)</span>" ) );
-check( 'history has operating cash flow column before cash flow', true, str_contains( $cash_html, '<th scope="col">Kassavirta ennen pääomavastiketta / kk</th><th scope="col">Kassavirta / kk</th>' ) );
-check( 'history old month operating dash', true, str_ends_with( $cash_old_row[1] ?? '', "<td>–</td><td>\u{2212}200\u{00A0}€</td>" ) );
-$op_old                                    = make_history_snapshot( '2026-04', 100000.0, 0.3 );
-$op_old['combined']['operating_cash_flow'] = 400.0;
-$op_new                                    = make_history_snapshot( '2026-05', 100000.0, 0.3 );
-$op_new['combined']['operating_cash_flow'] = 450.0;
-$op_html                                   = get_portfolio_history_html( [ $op_old, $op_new ] );
-preg_match( '/2026-05<\/th>(.*?)<\/tr>/s', $op_html, $op_new_row );
-check( 'history operating cash flow change', true, str_contains( $op_new_row[1] ?? '', "450\u{00A0}€ <span class=\"ketunkoti-portfolio-change\">(+50\u{00A0}€)</span>" ) );
+check( 'history has no operating cash flow column', false, str_contains( $cash_html, 'ennen pääomavastiketta' ) );
 preg_match( '/2026-07<\/th>(.*?)<\/tr>/s', $partial_html, $no_cash_row );
 check( 'history cash flow dash without rent', true, str_ends_with( $no_cash_row[1] ?? '', '<td>–</td>' ) );
 
@@ -870,7 +862,7 @@ $public_dec['groups']      = [
 			'charges'             => 200.0,
 			'maintenance_charges' => 150.0,
 			'capital_charges'     => 50.0,
-			'operating_cash_flow' => 750.0,
+			'cash_flow'           => 700.0,
 			'debt_free_price'     => 250000.0,
 		],
 	],
@@ -907,9 +899,7 @@ $public_dec_id = insert_public_test_snapshot( $public_dec );
 $public = get_portfolio_public_summary();
 check( 'public summary newest month', '2026-12', $public['month'] ?? null );
 check( 'public summary top keys', [ 'month', 'taken_at', 'groups', 'type_groups', 'combined' ], array_keys( (array) $public ) );
-check( 'public totals keys', [ 'count', 'debts', 'net_worth', 'value', 'leverage', 'cash_flow', 'operating_cash_flow' ], array_keys( $public['combined'] ?? [] ) );
-check( 'public operating cash flow', 750.0, $public['groups'][0]['totals']['operating_cash_flow'] ?? null );
-check( 'public operating cash flow null for old totals', true, array_key_exists( 'operating_cash_flow', $public['type_groups'][0]['totals'] ?? [] ) && null === $public['type_groups'][0]['totals']['operating_cash_flow'] );
+check( 'public totals keys', [ 'count', 'debts', 'net_worth', 'value', 'leverage', 'cash_flow' ], array_keys( $public['combined'] ?? [] ) );
 check( 'public no charge split', false, str_contains( (string) wp_json_encode( $public ), 'maintenance' ) || str_contains( (string) wp_json_encode( $public ), 'capital' ) );
 check( 'public type groups skip malformed', [ 'Type A' ], wp_list_pluck( $public['type_groups'] ?? [], 'name' ) );
 check( 'public type group cash flow derived', -300.0, $public['type_groups'][0]['totals']['cash_flow'] ?? null );

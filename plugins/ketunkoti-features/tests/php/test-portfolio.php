@@ -690,8 +690,8 @@ check( 'type groups of one owner', [ 'Grouptype A', 'Ei tyyppiä' ], wp_list_plu
 $summary_html = get_portfolio_summary_html( $ot );
 check( 'summary has cash flow column', true, str_contains( $summary_html, '<th scope="col">Kassavirta / kk</th>' ) );
 check( 'summary combined cash flow cell', true, str_contains( $summary_html, "<td>\u{2212}300\u{00A0}€</td></tr></tbody>" ) );
-check( 'summary split columns in order', true, str_contains( $summary_html, '<th scope="col">Kassavirta ennen pääomavastiketta / kk</th><th scope="col">Pääomavastike / kk</th><th scope="col">Kassavirta / kk</th></tr>' ) );
-check( 'summary unknown split shows dashes', true, str_contains( $summary_html, "<td>–</td><td>–</td><td>\u{2212}300\u{00A0}€</td></tr></tbody>" ) );
+check( 'summary capital charge before cash flow', true, str_contains( $summary_html, '<th scope="col">Velkavipu</th><th scope="col">Pääomavastike / kk</th><th scope="col">Kassavirta / kk</th></tr>' ) );
+check( 'summary unknown split shows a dash', true, str_contains( $summary_html, "<td>0\u{00A0}€</td><td>–</td><td>–</td><td>\u{2212}300\u{00A0}€</td></tr></tbody>" ) );
 $type_html = get_portfolio_summary_html( $ot, 'type_groups' );
 check( 'type summary caption', true, str_contains( $type_html, '>Asuntotyypeittäin</caption>' ) );
 check( 'type summary row header label', true, str_contains( $type_html, '<span class="screen-reader-text">Asuntotyyppi</span>' ) );
