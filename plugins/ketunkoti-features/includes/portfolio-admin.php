@@ -273,6 +273,7 @@ function get_portfolio_summary_html( array $overview, string $groups_key = 'grou
 		__( 'Nettovarallisuus', 'ketunkoti-features' ),
 		__( 'Asuntojen arvo', 'ketunkoti-features' ),
 		__( 'Velkavipu', 'ketunkoti-features' ),
+		__( 'Pääomavastike / kk', 'ketunkoti-features' ),
 		__( 'Kassavirta / kk', 'ketunkoti-features' ),
 	];
 
@@ -302,6 +303,8 @@ function get_portfolio_summary_html( array $overview, string $groups_key = 'grou
 		$html .= '<td>' . esc_html( format_portfolio_euros( $totals['net_worth'] ) ) . '</td>';
 		$html .= '<td>' . esc_html( format_portfolio_euros( $totals['value'] ) ) . '</td>';
 		$html .= '<td>' . esc_html( format_portfolio_percent( $totals['leverage'] ) ) . '</td>';
+		// Null when an apartment's charge split is not entered: a dash, never a partial sum.
+		$html .= '<td>' . esc_html( format_portfolio_cell_euros( $totals['capital_charges'] ?? null ) ) . '</td>';
 		$html .= '<td>' . esc_html( format_portfolio_euros( (float) $totals['cash_flow'] ) ) . '</td></tr>';
 	}
 
@@ -350,7 +353,8 @@ function get_portfolio_apartment_row_html( array $apartment ): string {
 	$html .= '<td>' . esc_html( format_portfolio_cell_euros( $f['portfolio_bank_loan'] ) ) . '</td>';
 	$html .= '<td>' . esc_html( format_portfolio_euros( $r['debts'] ) ) . '</td>';
 	$html .= '<td>' . esc_html( format_portfolio_cell_euros( $f['portfolio_rent'] ) ) . '</td>';
-	$html .= '<td>' . esc_html( format_portfolio_cell_euros( $f['portfolio_charges'] ) ) . '</td>';
+	$html .= '<td>' . esc_html( format_portfolio_cell_euros( $f['portfolio_maintenance_charge'] ) ) . '</td>';
+	$html .= '<td>' . esc_html( format_portfolio_cell_euros( $f['portfolio_capital_charge'] ) ) . '</td>';
 	$html .= '<td>' . esc_html( format_portfolio_cell_euros( $f['portfolio_estimated_value'] ) ) . '</td>';
 	$html .= '<td>' . esc_html( format_portfolio_euros( $r['net_value'] ) ) . '</td>';
 	$html .= '<td>' . esc_html( ( null !== $rate && $rate > 0 ? format_portfolio_cell_number( $rate ) : format_portfolio_cell_number( PORTFOLIO_DEFAULT_COLLATERAL_RATE ) ) . "\u{00A0}%" ) . '</td>';
@@ -380,7 +384,8 @@ function get_portfolio_group_html( array $group, int $index = 0 ): string {
 		__( 'Pankkilaina', 'ketunkoti-features' ),
 		__( 'Velat', 'ketunkoti-features' ),
 		__( 'Vuokra', 'ketunkoti-features' ),
-		__( 'Vastikkeet', 'ketunkoti-features' ),
+		__( 'Hoitovastike', 'ketunkoti-features' ),
+		__( 'Pääomavastike', 'ketunkoti-features' ),
 		__( 'Arvioitu arvo', 'ketunkoti-features' ),
 		__( 'Nettoarvo', 'ketunkoti-features' ),
 		__( 'Vakuus-%', 'ketunkoti-features' ),
@@ -418,7 +423,8 @@ function get_portfolio_group_html( array $group, int $index = 0 ): string {
 		$html .= '<td></td><td></td>';
 		$html .= '<td>' . esc_html( format_portfolio_euros( $totals['debts'] ) ) . '</td>';
 		$html .= '<td>' . esc_html( format_portfolio_euros( $totals['rent'] ) ) . '</td>';
-		$html .= '<td>' . esc_html( format_portfolio_euros( $totals['charges'] ) ) . '</td>';
+		$html .= '<td>' . esc_html( format_portfolio_cell_euros( $totals['maintenance_charges'] ?? null ) ) . '</td>';
+		$html .= '<td>' . esc_html( format_portfolio_cell_euros( $totals['capital_charges'] ?? null ) ) . '</td>';
 		$html .= '<td>' . esc_html( format_portfolio_euros( $totals['value'] ) ) . '</td>';
 		$html .= '<td>' . esc_html( format_portfolio_euros( $totals['net_worth'] ) ) . '</td>';
 		$html .= '<td></td><td></td><td></td>';

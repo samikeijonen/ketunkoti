@@ -149,6 +149,54 @@ $last = end( $log );
 check( 'log after value', 5000.0, (float) ( $last['after']['portfolio_bank_loan'] ?? 0 ) );
 check( 'log before empty', null, $last['before']['portfolio_bank_loan'] ?? null );
 
+// Charge split: the two fields are writable, the old total is not.
+$split_upd = $update_ability->execute(
+	[
+		'id'     => $new['id'],
+		'fields' => [
+			'portfolio_maintenance_charge' => '210,50',
+			'portfolio_capital_charge'     => 340,
+		],
+	]
+);
+check( 'capital charge saved', 340.0, $split_upd['fields']['portfolio_capital_charge'] ?? null );
+check( 'maintenance charge saved', 210.5, $split_upd['fields']['portfolio_maintenance_charge'] ?? null );
+// The deleted legacy total is logged, so the write is never invisible.
+update_post_meta( $new['id'], 'portfolio_charges', '500' );
+delete_post_meta( $new['id'], 'portfolio_maintenance_charge' );
+delete_post_meta( $new['id'], 'portfolio_capital_charge' );
+$update_ability->execute(
+	[
+		'id'     => $new['id'],
+		'fields' => [ 'portfolio_maintenance_charge' => 200 ],
+	]
+);
+$split_log  = (array) get_post_meta( $new['id'], '_ketunkoti_ai_portfolio_log', true );
+$split_last = end( $split_log );
+check( 'log has old total before split', 500.0, $split_last['before']['portfolio_charges'] ?? null );
+check( 'log has new total after split', 200.0, $split_last['after']['portfolio_charges'] ?? null );
+$update_ability->execute(
+	[
+		'id'     => $new['id'],
+		'fields' => [
+			'portfolio_maintenance_charge' => '210,50',
+			'portfolio_capital_charge'     => 340,
+		],
+	]
+);
+check(
+	'old total refused',
+	true,
+	is_wp_error(
+		$update_ability->execute(
+			[
+				'id'     => $new['id'],
+				'fields' => [ 'portfolio_charges' => 500 ],
+			]
+		)
+	)
+);
+
 $retitled = $update_ability->execute(
 	[
 		'id'    => $new['id'],
@@ -204,6 +252,9 @@ check( 'get owner filter groups', 1, count( $get['groups'] ?? [] ) );
 $apartment = $get['groups'][0]['apartments'][0] ?? [];
 check( 'fields labelled', true, isset( $apartment['fields']['portfolio_bank_loan']['label'] ) );
 check( 'labelled value', 5000.0, $apartment['fields']['portfolio_bank_loan']['value'] ?? null );
+check( 'total charges labelled', 'Vastikkeet yhteensä (€/kk)', $apartment['fields']['portfolio_charges']['label'] ?? null );
+check( 'total charges value', 550.5, $apartment['fields']['portfolio_charges']['value'] ?? null );
+check( 'totals carry no operating cash flow', false, array_key_exists( 'operating_cash_flow', $get['combined'] ?? [] ) );
 
 $by_slug = $get_ability->execute( [ 'owner' => sanitize_title( 'Toinen ' . $owner_name ) ] );
 check( 'owner matched by slug', 1, $by_slug['combined']['count'] ?? null );

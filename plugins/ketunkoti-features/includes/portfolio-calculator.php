@@ -67,21 +67,30 @@ function calculate_portfolio_apartment( array $fields ): array {
  * rent minus charges per month (Sami, 2026-12-19): all debt is company loan,
  * whose payments are inside the charges, so no loan payment is subtracted.
  *
+ * Charges are split into hoitovastike (maintenance) and pääomavastike
+ * (capital). When any apartment's split is unknown (only a legacy total), the
+ * maintenance and capital totals are null, never a partial sum; charges and
+ * cash flow stay complete. A cash flow before the capital charge is left out
+ * for now (Sami, 2026-12-19): the capital charge mixes amortisation and
+ * interest, and without the interest share the figure would look too good.
+ *
  * @param array<int, array<string, mixed>> $apartments List of apartment field arrays.
- * @return array{count: int, free_collateral: float, debts: float, net_worth: float, value: float, rent: float, charges: float, debt_free_price: float, cash_flow: float, leverage: float|null}
+ * @return array{count: int, free_collateral: float, debts: float, net_worth: float, value: float, rent: float, charges: float, maintenance_charges: float|null, capital_charges: float|null, debt_free_price: float, cash_flow: float, leverage: float|null}
  */
 function calculate_portfolio_totals( array $apartments ): array {
 	$totals = [
-		'count'           => count( $apartments ),
-		'free_collateral' => 0.0,
-		'debts'           => 0.0,
-		'net_worth'       => 0.0,
-		'value'           => 0.0,
-		'rent'            => 0.0,
-		'charges'         => 0.0,
-		'debt_free_price' => 0.0,
-		'cash_flow'       => 0.0,
-		'leverage'        => null,
+		'count'               => count( $apartments ),
+		'free_collateral'     => 0.0,
+		'debts'               => 0.0,
+		'net_worth'           => 0.0,
+		'value'               => 0.0,
+		'rent'                => 0.0,
+		'charges'             => 0.0,
+		'maintenance_charges' => 0.0,
+		'capital_charges'     => 0.0,
+		'debt_free_price'     => 0.0,
+		'cash_flow'           => 0.0,
+		'leverage'            => null,
 	];
 
 	foreach ( $apartments as $fields ) {
@@ -92,8 +101,17 @@ function calculate_portfolio_totals( array $apartments ): array {
 		$totals['net_worth']       += $apartment['net_value'];
 		$totals['value']           += (float) ( $fields['portfolio_estimated_value'] ?? 0 );
 		$totals['rent']            += (float) ( $fields['portfolio_rent'] ?? 0 );
-		$totals['charges']         += (float) ( $fields['portfolio_charges'] ?? 0 );
+		$totals['charges']         += get_portfolio_apartment_charges( $fields ) ?? 0.0;
 		$totals['debt_free_price'] += (float) ( $fields['portfolio_debt_free_price'] ?? 0 );
+
+		if ( null === $totals['maintenance_charges'] || ! is_portfolio_charge_split_known( $fields ) ) {
+			$totals['maintenance_charges'] = null;
+			$totals['capital_charges']     = null;
+			continue;
+		}
+
+		$totals['maintenance_charges'] += (float) ( $fields['portfolio_maintenance_charge'] ?? 0 );
+		$totals['capital_charges']     += (float) ( $fields['portfolio_capital_charge'] ?? 0 );
 	}
 
 	$totals['cash_flow'] = $totals['rent'] - $totals['charges'];
@@ -103,6 +121,48 @@ function calculate_portfolio_totals( array $apartments ): array {
 	}
 
 	return $totals;
+}
+
+/**
+ * Returns the total monthly charges of one apartment.
+ *
+ * Hoitovastike + pääomavastike when either is entered (the other counts as
+ * 0), otherwise the legacy total saved before the split existed, otherwise
+ * null.
+ *
+ * @param array<string, mixed> $fields Apartment fields keyed by `portfolio_*` meta keys.
+ * @return float|null Charges in euros per month, or null when none is entered.
+ */
+function get_portfolio_apartment_charges( array $fields ): ?float {
+	$maintenance = $fields['portfolio_maintenance_charge'] ?? null;
+	$capital     = $fields['portfolio_capital_charge'] ?? null;
+
+	if ( is_numeric( $maintenance ) || is_numeric( $capital ) ) {
+		return ( is_numeric( $maintenance ) ? (float) $maintenance : 0.0 ) + ( is_numeric( $capital ) ? (float) $capital : 0.0 );
+	}
+
+	$legacy = $fields[ PORTFOLIO_LEGACY_CHARGES_KEY ] ?? null;
+
+	return is_numeric( $legacy ) ? (float) $legacy : null;
+}
+
+/**
+ * Tells whether an apartment's charges are known as hoitovastike and pääomavastike.
+ *
+ * Unknown only when neither part is entered but a legacy total above 0 is:
+ * then the total is known, its split is not.
+ *
+ * @param array<string, mixed> $fields Apartment fields keyed by `portfolio_*` meta keys.
+ * @return bool Whether the split is known.
+ */
+function is_portfolio_charge_split_known( array $fields ): bool {
+	if ( is_numeric( $fields['portfolio_maintenance_charge'] ?? null ) || is_numeric( $fields['portfolio_capital_charge'] ?? null ) ) {
+		return true;
+	}
+
+	$legacy = $fields[ PORTFOLIO_LEGACY_CHARGES_KEY ] ?? null;
+
+	return ! is_numeric( $legacy ) || 0.0 === (float) $legacy;
 }
 
 /**

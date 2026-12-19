@@ -53,7 +53,7 @@ final class Portfolio_Abilities {
 			'ketunkoti/get-portfolio',
 			[
 				'label'               => __( 'Get portfolio', 'ketunkoti-ai' ),
-				'description'         => __( 'Returns the private apartment portfolio (Salkku): per owner the published and private apartments with every field (label and value) and the calculated results, the drafts, pending and scheduled apartments (each with a status) that are left out of the totals, and the totals per owner (groups), per apartment type (type_groups) and combined. Totals include cash_flow: rent minus charges per month. Pass owner (name or slug) to get one owner only; combined is then that owner\'s totals. Read-only.', 'ketunkoti-ai' ),
+				'description'         => __( 'Returns the private apartment portfolio (Salkku): per owner the published and private apartments with every field (label and value) and the calculated results, the drafts, pending and scheduled apartments (each with a status) that are left out of the totals, and the totals per owner (groups), per apartment type (type_groups) and combined. Totals include cash_flow: rent minus charges per month. The portfolio_charges of each apartment is its total charges, derived from the hoitovastike and pääomavastike fields (not writable). Pass owner (name or slug) to get one owner only; combined is then that owner\'s totals. Read-only.', 'ketunkoti-ai' ),
 				'input_schema'        => [
 					'type'                 => 'object',
 					'additionalProperties' => false,
@@ -115,7 +115,7 @@ final class Portfolio_Abilities {
 				'ketunkoti/get-portfolio-history',
 				[
 					'label'               => __( 'Get portfolio history', 'ketunkoti-ai' ),
-					'description'         => __( 'Returns the monthly frozen snapshots of the private apartment portfolio (Salkku), oldest month first: month, taken_at, trigger, combined totals, the totals per owner (groups) and, from December 2026 on, per apartment type (type_groups, left out with owner). Figures are as they were when the snapshot was saved. Pass from and/or to (YYYY-MM) to limit the months, owner (name or slug, also a name an owner had earlier) to get that owner only; combined is then that owner\'s totals, zero when the owner had no apartments that month. Pass include_apartments to add the apartments of each month (large). Read-only.', 'ketunkoti-ai' ),
+					'description'         => __( 'Returns the monthly frozen snapshots of the private apartment portfolio (Salkku), oldest month first: month, taken_at, trigger, combined totals, the totals per owner (groups) and, from December 2026 on, per apartment type (type_groups, left out with owner). Figures are as they were when the snapshot was saved. Totals carry cash_flow: rent minus charges per month. Pass from and/or to (YYYY-MM) to limit the months, owner (name or slug, also a name an owner had earlier) to get that owner only; combined is then that owner\'s totals, zero when the owner had no apartments that month. Pass include_apartments to add the apartments of each month (large). Read-only.', 'ketunkoti-ai' ),
 					'input_schema'        => [
 						'type'                 => 'object',
 						'additionalProperties' => false,
@@ -198,6 +198,9 @@ final class Portfolio_Abilities {
 		}
 
 		$labels = \Ketunkoti\get_portfolio_fields();
+
+		// Derived from the charge split, not a field: labelled so a client can read it.
+		$labels['portfolio_charges'] = [ 'label' => __( 'Vastikkeet yhteensä (€/kk)', 'ketunkoti-ai' ) ];
 
 		foreach ( $overview['groups'] as &$group ) {
 			foreach ( $group['apartments'] as &$apartment ) {
@@ -497,6 +500,13 @@ final class Portfolio_Abilities {
 		}
 
 		\Ketunkoti\write_portfolio_fields( $post_id, $values );
+
+		// A split value replaces the legacy total, so the total charges change too: log them.
+		if ( array_intersect_key( $values, array_flip( [ 'portfolio_maintenance_charge', 'portfolio_capital_charge' ] ) ) ) {
+			$before['portfolio_charges'] = $stored['portfolio_charges'] ?? null;
+			$after['portfolio_charges']  = \Ketunkoti\get_portfolio_field_values( $post_id )['portfolio_charges'] ?? null;
+		}
+
 		self::log_write( $post_id, $before, $after );
 
 		return self::result( $post_id, array_keys( $values ) );

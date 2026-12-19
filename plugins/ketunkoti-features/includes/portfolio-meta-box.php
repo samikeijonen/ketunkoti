@@ -90,9 +90,10 @@ function pull_portfolio_refused_input(): array {
  * @param array<string, string> $field    Field definition.
  * @param float|int|string|null $value    Stored value, or the raw posted string when `$raw` is true.
  * @param bool                  $raw      Whether `$value` is a raw posted string to show as it was typed.
+ * @param string                $described_by ID of a note that describes the input, or empty.
  * @return void
  */
-function render_portfolio_field( string $meta_key, array $field, $value, bool $raw = false ): void {
+function render_portfolio_field( string $meta_key, array $field, $value, bool $raw = false, string $described_by = '' ): void {
 	if ( 'portfolio_home_id' === $meta_key ) {
 		$homes   = get_posts(
 			[
@@ -140,7 +141,7 @@ function render_portfolio_field( string $meta_key, array $field, $value, bool $r
 		$display = 'number' === $field['type'] ? format_portfolio_input_number( $value ) : (string) ( $value ?? '' );
 	}
 	?>
-	<input type="<?php echo esc_attr( $type ); ?>"<?php echo $mode; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Fixed literal. ?> name="<?php echo esc_attr( $meta_key ); ?>" id="<?php echo esc_attr( $meta_key ); ?>" value="<?php echo esc_attr( $display ); ?>" class="regular-text">
+	<input type="<?php echo esc_attr( $type ); ?>"<?php echo $mode; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Fixed literal. ?><?php echo '' !== $described_by ? ' aria-describedby="' . esc_attr( $described_by ) . '"' : ''; ?> name="<?php echo esc_attr( $meta_key ); ?>" id="<?php echo esc_attr( $meta_key ); ?>" value="<?php echo esc_attr( $display ); ?>" class="regular-text">
 	<?php
 }
 
@@ -154,6 +155,9 @@ function render_portfolio_meta_box( \WP_Post $post ): void {
 	$values = get_portfolio_field_values( $post->ID );
 	$posted = pull_portfolio_refused_input();
 	$groups = [];
+
+	// A total saved before the split, still counted until hoitovastike or pääomavastike is entered.
+	$legacy_note = is_portfolio_charge_split_known( $values ) ? '' : 'portfolio_maintenance_charge-legacy';
 
 	// Collect by group in first-seen order, so each heading appears once.
 	foreach ( get_portfolio_fields() as $meta_key => $field ) {
@@ -171,10 +175,26 @@ function render_portfolio_meta_box( \WP_Post $post ): void {
 					<th scope="row"><label for="<?php echo esc_attr( $meta_key ); ?>"><?php echo esc_html( $field['label'] ); ?></label></th>
 					<td>
 						<?php
+						$described_by = 'portfolio_maintenance_charge' === $meta_key ? $legacy_note : '';
+
 						if ( isset( $posted[ $meta_key ] ) ) {
-							render_portfolio_field( $meta_key, $field, $posted[ $meta_key ], true );
+							render_portfolio_field( $meta_key, $field, $posted[ $meta_key ], true, $described_by );
 						} else {
-							render_portfolio_field( $meta_key, $field, $values[ $meta_key ] );
+							render_portfolio_field( $meta_key, $field, $values[ $meta_key ], false, $described_by );
+						}
+
+						if ( '' !== $described_by ) {
+							printf(
+								'<p class="description" id="%1$s">%2$s</p>',
+								esc_attr( $described_by ),
+								esc_html(
+									sprintf(
+										/* translators: %s: total monthly charges saved before the split, e.g. 1 235 €. */
+										__( 'Vanha vastikkeet yhteensä: %s. Jaa se hoito- ja pääomavastikkeeseen. Siihen asti kassavirta lasketaan tällä summalla.', 'ketunkoti-features' ),
+										format_portfolio_euros( (float) $values['portfolio_charges'] )
+									)
+								)
+							);
 						}
 						?>
 					</td>

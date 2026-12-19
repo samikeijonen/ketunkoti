@@ -104,6 +104,8 @@ check( 'total row last', true, strrpos( $html, 'Yhteensä' ) > strrpos( $html, '
 check( 'total row class', true, str_contains( $html, 'class="wp-block-ketunkoti-portfolio-summary__total"><th scope="row">Yhteensä</th>' ) );
 check( 'six column headers', 6, substr_count( $html, '<th scope="col">' ) );
 check( 'cash flow is the last column', true, str_contains( $html, '<th scope="col">Kassavirta / kk</th></tr>' ) );
+check( 'no operating cash flow column', false, str_contains( $html, 'ennen pääomavastiketta' ) );
+check( 'rows have six cells', 6, preg_match( '/Owner &lt;A&gt; &amp; Co<\/th>(.*?)<\/tr>/s', $html, $owner_a ) ? substr_count( $owner_a[1], '<td>' ) : 0 );
 check( 'cash flow cell with minus sign', true, str_contains( $html, "<td>\u{2212}1\u{00A0}234\u{00A0}€</td></tr>" ) );
 check( 'owner table has no type rows', false, str_contains( $html, 'Type One' ) );
 check( 'owner header for screen readers', true, str_contains( $html, '<td><span class="screen-reader-text">Omistaja</span></td>' ) );
