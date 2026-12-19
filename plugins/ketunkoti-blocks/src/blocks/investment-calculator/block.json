@@ -9,6 +9,7 @@
 	"description": "Laskuri, jolla sijoittaja testaa asunnon luvut ensimmäiseltä vuodelta: kassavirta, tuotot ja herkkyys koron nousulle ja tyhjille kuukausille.",
 	"keywords": [ "sijoitus", "vuokratuotto", "kassavirta", "laskuri" ],
 	"textdomain": "ketunkoti-blocks",
+	"example": {},
 	"supports": {
 		"html": false,
 		"interactivity": true,

@@ -9,6 +9,12 @@
 	"description": "Yksi aikajanan vaihe. Numero tulee automaattisesti järjestyksen mukaan.",
 	"keywords": [ "timeline", "aikajana", "vaihe" ],
 	"textdomain": "ketunkoti-blocks",
+	"example": {
+		"innerBlocks": [
+			{ "name": "core/heading", "attributes": { "level": 3, "content": "Vaiheen otsikko" } },
+			{ "name": "core/paragraph", "attributes": { "content": "Lyhyt kuvaus siitä, mitä tässä vaiheessa tapahtuu." } }
+		]
+	},
 	"parent": [ "ketunkoti/timeline" ],
 	"allowedBlocks": [ "core/paragraph", "core/heading", "core/list" ],
 	"supports": {
