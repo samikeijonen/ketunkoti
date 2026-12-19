@@ -1,0 +1,87 @@
+/**
+ * Salkun yhteenveto: a figures table on the theme's tokens.
+ *
+ * Rules are derived from the text colour, so the table works on any
+ * background the block or its surrounding Group gets. On narrow screens the
+ * table scrolls inside its own keyboard-reachable region.
+ */
+
+.wp-block-ketunkoti-portfolio-summary {
+
+	&__scroll {
+		overflow-x: auto;
+
+		&:focus-visible {
+			outline: 2px solid currentcolor;
+			outline-offset: 2px;
+		}
+	}
+
+	&__table {
+		width: 100%;
+		border-collapse: collapse;
+
+		caption {
+			margin-bottom: var(--wp--preset--spacing--30);
+			font-family: var(--wp--preset--font-family--cormorant-garamond);
+			font-size: var(--wp--preset--font-size--x-large);
+			line-height: 1.1;
+			text-align: start;
+		}
+
+		th,
+		td {
+			padding: var(--wp--preset--spacing--20) var(--wp--preset--spacing--30);
+			border-bottom: 1px solid color-mix(in srgb, currentcolor 20%, transparent);
+		}
+
+		th:first-child,
+		td:first-child {
+			padding-inline-start: 0;
+		}
+
+		th:last-child,
+		td:last-child {
+			padding-inline-end: 0;
+		}
+
+		thead th {
+			font-size: var(--wp--preset--font-size--small);
+			font-weight: 600;
+			text-align: end;
+			vertical-align: bottom;
+		}
+
+		tbody th {
+			font-weight: 400;
+			text-align: start;
+		}
+
+		td {
+			font-variant-numeric: tabular-nums;
+			text-align: end;
+			white-space: nowrap;
+		}
+	}
+
+	&__date {
+		display: block;
+		margin-top: var(--wp--preset--spacing--10);
+		font-family: var(--wp--preset--font-family--hanken-grotesk);
+		font-size: var(--wp--preset--font-size--small);
+	}
+
+	&__total {
+
+		th,
+		td {
+			border-top: 2px solid currentcolor;
+			border-bottom: 0;
+			font-weight: 700;
+		}
+
+		th {
+			font-weight: 700;
+		}
+	}
+}

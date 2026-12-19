@@ -1,0 +1,38 @@
+<?php
+/**
+ * Server render of the Salkun yhteenveto block.
+ *
+ * Shows the summary of the newest Salkku snapshot: one row per owner, then
+ * Yhteensä. Reads only the summary allowlist from ketunkoti-features, never
+ * apartment data. Renders nothing when there is no snapshot or when
+ * ketunkoti-features is not active.
+ *
+ * @package Ketunkoti\Blocks
+ *
+ * @var array    $attributes Block attributes.
+ * @var string   $content    Block content.
+ * @var WP_Block $block      Block instance.
+ */
+
+namespace Ketunkoti\Blocks;
+
+// Prevent direct file access.
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+if ( ! function_exists( 'Ketunkoti\get_portfolio_public_summary' ) ) {
+	return;
+}
+
+$ketunkoti_summary = \Ketunkoti\get_portfolio_public_summary();
+
+if ( null === $ketunkoti_summary ) {
+	return;
+}
+
+printf(
+	'<div %1$s>%2$s</div>',
+	get_block_wrapper_attributes(), // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Core escapes the attributes.
+	get_portfolio_summary_table_html( $ketunkoti_summary, wp_unique_id( 'ketunkoti-portfolio-summary-' ), (string) ( $attributes['caption'] ?? '' ) ) // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in the function.
+);

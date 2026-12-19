@@ -26,6 +26,7 @@ use function Ketunkoti\get_portfolio_history_html;
 use function Ketunkoti\get_portfolio_snapshot_box_html;
 use function Ketunkoti\get_portfolio_snapshot_column_html;
 use function Ketunkoti\get_portfolio_overview_html;
+use function Ketunkoti\get_portfolio_public_summary;
 use function Ketunkoti\get_portfolio_snapshot_form_html;
 use function Ketunkoti\get_portfolio_snapshot_id;
 use function Ketunkoti\get_portfolio_snapshot_month;
@@ -774,6 +775,104 @@ update_option(
 );
 check( 'exists clears the error', 'exists', run_portfolio_snapshot_cron( $fail_ts ) );
 check( 'exists cleared the option', false, get_option( $err_option ) );
+
+// Checks: public summary. Earlier published snapshots are trashed first and restored after.
+$public_hidden = get_posts(
+	[
+		'post_type'      => 'portfolio_snapshot',
+		'post_status'    => 'publish',
+		'posts_per_page' => -1,
+		'fields'         => 'ids',
+	]
+);
+
+foreach ( $public_hidden as $hidden_id ) {
+	wp_trash_post( (int) $hidden_id );
+}
+
+/**
+ * Inserts a published, past-dated snapshot post with the given data.
+ *
+ * @param array<string, mixed> $data Snapshot data.
+ * @return int Post ID.
+ */
+function insert_public_test_snapshot( array $data ): int {
+	$id = (int) wp_insert_post(
+		[
+			'post_type'   => 'portfolio_snapshot',
+			'post_status' => 'publish',
+			'post_title'  => (string) $data['month'],
+			'post_date'   => '2026-01-20 10:00:00',
+		]
+	);
+	update_post_meta( $id, 'portfolio_snapshot_month', (string) $data['month'] );
+	update_post_meta( $id, 'portfolio_snapshot_data', $data );
+	$GLOBALS['ketunkoti_test_posts'][] = $id;
+
+	return $id;
+}
+
+check( 'public summary null without snapshots', null, get_portfolio_public_summary() );
+
+$public_nov               = make_history_snapshot( '2026-11', 300000.0, 0.4 );
+$public_dec               = make_history_snapshot( '2026-12', 310000.0, 0.4 );
+$public_dec['groups']     = [
+	[
+		'name'   => 'Owner A',
+		'totals' => [
+			'count'           => 1,
+			'value'           => 310000.0,
+			'debts'           => 100000.0,
+			'net_worth'       => 210000.0,
+			'free_collateral' => 5000.5,
+			'leverage'        => 0.4,
+			'rent'            => 900.0,
+			'charges'         => 200.0,
+			'debt_free_price' => 250000.0,
+		],
+	],
+	[
+		'name'   => 'Ei omistajaa',
+		'totals' => [ 'count' => 0 ],
+	],
+	'not a group',
+	[ 'totals' => [ 'count' => 1 ] ],
+];
+$public_dec['apartments'] = [
+	[
+		'title'           => 'Secret Flat',
+		'estimated_value' => 310000.0,
+	],
+];
+
+insert_public_test_snapshot( $public_nov );
+$public_dec_id = insert_public_test_snapshot( $public_dec );
+
+$public = get_portfolio_public_summary();
+check( 'public summary newest month', '2026-12', $public['month'] ?? null );
+check( 'public summary top keys', [ 'month', 'taken_at', 'groups', 'combined' ], array_keys( (array) $public ) );
+check( 'public totals keys', [ 'count', 'debts', 'net_worth', 'value', 'leverage' ], array_keys( $public['combined'] ?? [] ) );
+check( 'public group totals keys', array_keys( $public['combined'] ?? [] ), array_keys( $public['groups'][0]['totals'] ?? [] ) );
+check( 'public groups skip malformed, keep Ei omistajaa', [ 'Owner A', 'Ei omistajaa' ], wp_list_pluck( $public['groups'] ?? [], 'name' ) );
+$public_ei = $public['groups'][1]['totals'] ?? [];
+check( 'public missing figure is null', true, array_key_exists( 'debts', $public_ei ) && null === $public_ei['debts'] );
+check( 'public count is int', 1, $public['groups'][0]['totals']['count'] ?? null );
+check( 'public no free collateral', false, str_contains( (string) wp_json_encode( $public ), 'free_collateral' ) );
+check( 'public taken_at kept', '2026-12-01 00:30:00', $public['taken_at'] ?? null );
+check( 'public no apartment data', false, str_contains( (string) wp_json_encode( $public ), 'Secret Flat' ) );
+check( 'public no rent', false, str_contains( (string) wp_json_encode( $public ), 'rent' ) );
+
+wp_trash_post( $public_dec_id );
+check( 'public falls back to previous month', '2026-11', get_portfolio_public_summary()['month'] ?? null );
+
+$public_broken = make_history_snapshot( '2027-01', 1.0, null );
+unset( $public_broken['groups'] );
+insert_public_test_snapshot( $public_broken );
+check( 'public null when groups missing', null, get_portfolio_public_summary() );
+
+foreach ( $public_hidden as $hidden_id ) {
+	wp_untrash_post( (int) $hidden_id );
+}
 
 // Checks: snapshots are not in the core sitemap.
 check( 'snapshot not in sitemap', false, array_key_exists( 'portfolio_snapshot', ( new \WP_Sitemaps_Posts() )->get_object_subtypes() ) );

@@ -44,6 +44,9 @@ plus a table of the apartments like the one in the Excel.
   collateral must never reach a public page, a public REST response, the
   front-end HTML, a search result or a feed. A design that works but leaves any
   such path open is a failure.
+  Exception (2026-12-19): the summary totals of the latest snapshot are public
+  through the `ketunkoti/portfolio-summary` block; see
+  `2026-12-19-salkku-summary-block-design.md`.
 - **Portfolio data in git.** The repository is on GitHub. No real figures or
   addresses in code, tests, fixtures, docs or commit messages. Tests use
   invented numbers.

@@ -1,0 +1,37 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/block.json",
+	"apiVersion": 3,
+	"name": "ketunkoti/portfolio-summary",
+	"version": "1.0.0",
+	"title": "Salkun yhteenveto",
+	"category": "ketunkoti",
+	"icon": "portfolio",
+	"description": "Salkun viimeisimmän tilannekuvan yhteenveto: omistajittain ja yhteensä.",
+	"keywords": [ "salkku", "sijoitukset", "asunnot" ],
+	"textdomain": "ketunkoti-blocks",
+	"example": {},
+	"attributes": {
+		"caption": {
+			"type": "string",
+			"default": "Salkun yhteenveto"
+		}
+	},
+	"supports": {
+		"html": false,
+		"align": [ "wide" ],
+		"color": {
+			"background": true,
+			"text": true
+		},
+		"spacing": {
+			"margin": true,
+			"padding": true
+		},
+		"typography": {
+			"fontSize": true
+		}
+	},
+	"editorScript": "file:./index.js",
+	"style": "file:./style-index.css",
+	"render": "file:./render.php"
+}

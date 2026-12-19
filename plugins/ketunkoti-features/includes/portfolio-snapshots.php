@@ -433,6 +433,73 @@ function get_portfolio_snapshots( ?string $from = null, ?string $to = null ): ar
 }
 
 /**
+ * Returns the summary of the newest snapshot for public display.
+ *
+ * This is the only public path to Salkku data (see
+ * `docs/superpowers/specs/2026-12-19-salkku-summary-block-design.md`). The
+ * result is built fresh from an allowlist: the month, the time it was taken,
+ * each owner group's name and summary totals, and the combined totals. No
+ * apartment data, and none of the other stored totals, ever leaves here.
+ *
+ * Groups that are not arrays or have no string name are skipped. The snapshot
+ * counts as missing when its `combined` or `groups` is not an array.
+ *
+ * @return array{month: string, taken_at: string|null, groups: list<array{name: string, totals: array<string, int|float|null>}>, combined: array<string, int|float|null>}|null Summary, or null when there is no usable snapshot.
+ */
+function get_portfolio_public_summary(): ?array {
+	$snapshots = get_portfolio_snapshots();
+	$latest    = end( $snapshots );
+
+	if ( ! is_array( $latest ) || ! isset( $latest['combined'], $latest['groups'] )
+		|| ! is_array( $latest['combined'] ) || ! is_array( $latest['groups'] ) ) {
+		return null;
+	}
+
+	$groups = [];
+
+	foreach ( $latest['groups'] as $group ) {
+		if ( ! is_array( $group ) || ! isset( $group['name'] ) || ! is_string( $group['name'] ) ) {
+			continue;
+		}
+
+		$groups[] = [
+			'name'   => $group['name'],
+			'totals' => get_portfolio_public_totals( $group['totals'] ?? null ),
+		];
+	}
+
+	return [
+		'month'    => (string) $latest['month'],
+		'taken_at' => isset( $latest['taken_at'] ) && is_string( $latest['taken_at'] ) ? $latest['taken_at'] : null,
+		'groups'   => $groups,
+		'combined' => get_portfolio_public_totals( $latest['combined'] ),
+	];
+}
+
+/**
+ * Picks the public summary figures from stored totals.
+ *
+ * A missing or non-numeric figure becomes null, never 0, so nothing is shown
+ * that was not stored. Free collateral is left out on purpose (Sami,
+ * 2026-12-19): it is not public for now.
+ *
+ * @param mixed $totals Stored totals array; anything else gives all nulls.
+ * @return array{count: int|null, debts: float|null, net_worth: float|null, value: float|null, leverage: float|null} Summary figures.
+ */
+function get_portfolio_public_totals( $totals ): array {
+	$totals = is_array( $totals ) ? $totals : [];
+	$public = [
+		'count' => isset( $totals['count'] ) && is_numeric( $totals['count'] ) ? (int) $totals['count'] : null,
+	];
+
+	foreach ( [ 'debts', 'net_worth', 'value', 'leverage' ] as $key ) {
+		$public[ $key ] = isset( $totals[ $key ] ) && is_numeric( $totals[ $key ] ) ? (float) $totals[ $key ] : null;
+	}
+
+	return $public;
+}
+
+/**
  * Returns the time of the next monthly run.
  *
  * @param int $now Unix timestamp the next run is counted from.

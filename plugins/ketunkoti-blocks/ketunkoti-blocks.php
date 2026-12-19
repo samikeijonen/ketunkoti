@@ -38,6 +38,7 @@ require_once KETUNKOTI_BLOCKS_DIR . 'includes/euribor.php';
 require_once KETUNKOTI_BLOCKS_DIR . 'includes/numbers.php';
 require_once KETUNKOTI_BLOCKS_DIR . 'includes/yield-calculator.php';
 require_once KETUNKOTI_BLOCKS_DIR . 'includes/investment-calculator.php';
+require_once KETUNKOTI_BLOCKS_DIR . 'includes/portfolio-summary.php';
 
 /**
  * Adds a "Ketun koti" category to the block inserter, first in the list.
