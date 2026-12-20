@@ -36,8 +36,10 @@ define( 'KETUNKOTI_BLOCKS_URL', plugin_dir_url( __FILE__ ) );
 
 require_once KETUNKOTI_BLOCKS_DIR . 'includes/euribor.php';
 require_once KETUNKOTI_BLOCKS_DIR . 'includes/numbers.php';
+require_once KETUNKOTI_BLOCKS_DIR . 'includes/query-fields.php';
 require_once KETUNKOTI_BLOCKS_DIR . 'includes/yield-calculator.php';
 require_once KETUNKOTI_BLOCKS_DIR . 'includes/investment-calculator.php';
+require_once KETUNKOTI_BLOCKS_DIR . 'includes/loan-calculator.php';
 require_once KETUNKOTI_BLOCKS_DIR . 'includes/portfolio-summary.php';
 
 /**

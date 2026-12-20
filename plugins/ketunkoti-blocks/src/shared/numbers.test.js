@@ -45,4 +45,22 @@ describe( 'formatEuros', () => {
 	test( 'not finite', () => {
 		expect( formatEuros( Infinity, formatNumber ) ).toBe( '—' );
 	} );
+
+	// A float just below a half cent rounds up on the server (PHP pre-rounds to
+	// 15 significant digits), so the browser must round it up too.
+	test( 'half cent just below the boundary rounds up like PHP', () => {
+		expect( formatEuros( 34848.22499999999, formatNumber, 2 ) ).toBe(
+			'34\u00a0848,23\u00a0€'
+		);
+	} );
+
+	test( 'half euro rounds up', () => {
+		expect( formatEuros( 8157.5, formatNumber ) ).toBe(
+			'8\u00a0158\u00a0€'
+		);
+	} );
+
+	test( 'a tiny negative rounds to a plain zero', () => {
+		expect( formatEuros( -0.001, formatNumber, 2 ) ).toBe( '0,00\u00a0€' );
+	} );
 } );

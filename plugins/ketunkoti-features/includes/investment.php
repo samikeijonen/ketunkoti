@@ -226,6 +226,117 @@ function calculate_first_year_loan( float $loan, ?float $annual_rate_percent, fl
 }
 
 /**
+ * Calculates a whole loan's repayment schedule, month by month.
+ *
+ * Nominal monthly rate (annual rate / 12), no rounding:
+ *
+ * - `annuity`: the same payment every month. log1p() and expm1() keep a
+ *   vanishingly small rate exact, where 1 − (1 + r)^−n would lose every digit.
+ * - `straight` (tasalyhennys): loan / months repaid every month plus the
+ *   interest on the remaining balance.
+ *
+ * The last month pays off whatever floating-point residue is left, so the
+ * repayments add up to the loan and the schedule ends at a balance of 0.
+ *
+ * @param float      $loan                Loan in euros.
+ * @param float|null $annual_rate_percent Nominal annual rate, or null when not entered.
+ * @param int        $years               Loan term in whole years.
+ * @param string     $method              `annuity` or `straight`.
+ * @return array<int, array{month: int, payment: float, repayment: float, interest: float, balance: float}>|null Monthly rows, [] without a loan, or null when the inputs are not enough.
+ */
+function calculate_loan_schedule( float $loan, ?float $annual_rate_percent, int $years, string $method ): ?array {
+	if ( $loan <= 0 ) {
+		return [];
+	}
+
+	if ( null === $annual_rate_percent || $years < 1 || ! in_array( $method, [ 'annuity', 'straight' ], true ) ) {
+		return null;
+	}
+
+	$months       = $years * 12;
+	$monthly_rate = $annual_rate_percent / 100 / 12;
+	$annuity      = 0.0 === (float) $monthly_rate
+		? $loan / $months
+		: $loan * $monthly_rate / -expm1( -$months * log1p( $monthly_rate ) );
+	$rows         = [];
+	$balance      = $loan;
+
+	for ( $month = 1; $month <= $months; $month++ ) {
+		$interest  = $balance * $monthly_rate;
+		$repayment = 'straight' === $method ? $loan / $months : $annuity - $interest;
+
+		if ( $month === $months ) {
+			$repayment = $balance;
+		}
+
+		$balance = $month === $months ? 0.0 : $balance - $repayment;
+		$rows[]  = [
+			'month'     => $month,
+			'payment'   => $repayment + $interest,
+			'repayment' => $repayment,
+			'interest'  => $interest,
+			'balance'   => $balance,
+		];
+	}
+
+	return $rows;
+}
+
+/**
+ * Calculates the todellinen vuosikorko (annual percentage rate) of a loan.
+ *
+ * Solves the monthly rate i in
+ * loan − setup fee = Σ (payment_k + monthly fee) / (1 + i)^k
+ * by bisection and returns (1 + i)^12 − 1. Equal months (k / 12 years), the
+ * usual simplification; a bank's day-count figure may differ in the second
+ * decimal. 200 halvings of [0, 1] in both twins, so they agree to display
+ * precision; a monthly rate above 100 % gives null.
+ *
+ * @param float $loan        Loan in euros.
+ * @param array $schedule    Rows from calculate_loan_schedule().
+ * @param float $setup_fee   One-off toimitusmaksu in euros.
+ * @param float $monthly_fee Fees per monthly payment in euros.
+ * @return float|null Percent, or null when the loan minus the fee is not positive, there is no schedule or the monthly rate would exceed 100 %.
+ */
+function calculate_annual_percentage_rate( float $loan, array $schedule, float $setup_fee, float $monthly_fee ): ?float {
+	$net = $loan - $setup_fee;
+
+	if ( $net <= 0 || [] === $schedule ) {
+		return null;
+	}
+
+	$present_value = static function ( float $rate ) use ( $schedule, $monthly_fee, $net ): float {
+		$total = 0.0;
+
+		foreach ( $schedule as $row ) {
+			$total += ( $row['payment'] + $monthly_fee ) / ( 1 + $rate ) ** $row['month'];
+		}
+
+		return $total - $net;
+	};
+
+	// Above 100 % a month there is no meaningful answer to show.
+	if ( $present_value( 1.0 ) > 0 ) {
+		return null;
+	}
+
+	$low  = 0.0;
+	$high = 1.0;
+
+	for ( $step = 0; $step < 200; $step++ ) {
+		$middle = ( $low + $high ) / 2;
+
+		if ( $present_value( $middle ) > 0 ) {
+			$low = $middle;
+		} else {
+			$high = $middle;
+		}
+	}
+
+	return ( ( 1 + ( $low + $high ) / 2 ) ** 12 - 1 ) * 100;
+}
+
+/**
  * Calculates the monthly cash flow with the investor's own bank loan.
  *
  * Kassavirta minus the bank loan payment, which is cash leaving the

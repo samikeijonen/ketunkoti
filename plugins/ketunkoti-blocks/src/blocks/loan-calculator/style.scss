@@ -1,0 +1,257 @@
+/**
+ * Loan calculator: layout only, on the theme's tokens.
+ *
+ * The block draws no box of its own. Background, border and width come from
+ * where it is placed, for example an alignwide Group with a background colour.
+ */
+
+.loan-calculator {
+	display: grid;
+	gap: var(--wp--preset--spacing--50);
+
+	// A faint rule derived from the text colour works on any background.
+	--loan-calculator-rule: 1px solid color-mix(in srgb, currentcolor 20%, transparent);
+
+	&__grid {
+		display: grid;
+		gap: var(--wp--preset--spacing--50);
+
+		// minmax( 0, 1fr ) lets a column shrink below its content's width.
+		@media (min-width: 40rem) {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+		}
+	}
+
+	&__form,
+	&__group {
+		display: grid;
+		gap: var(--wp--preset--spacing--30);
+	}
+
+	&__form {
+		align-content: start;
+		gap: var(--wp--preset--spacing--40);
+	}
+
+	&__group-title {
+		margin: 0;
+		font-weight: 600;
+	}
+
+	&__field {
+		display: grid;
+		gap: var(--wp--preset--spacing--10);
+	}
+
+	&__control--range {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) 6.5rem;
+		align-items: center;
+		gap: var(--wp--preset--spacing--30);
+	}
+
+	&__range {
+		width: 100%;
+		margin: 0;
+		accent-color: var(--wp--preset--color--accent-2);
+
+		&:focus-visible {
+			outline: 2px solid currentcolor;
+			outline-offset: 4px;
+		}
+	}
+
+	// Radio buttons in a row; the fieldset is a real group label, not a box.
+	&__choices {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--wp--preset--spacing--10) var(--wp--preset--spacing--40);
+		margin: 0;
+		padding: 0;
+		border: 0;
+
+		legend {
+			width: 100%;
+			margin-bottom: var(--wp--preset--spacing--10);
+			padding: 0;
+		}
+	}
+
+	&__choice {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.5em;
+		cursor: pointer;
+
+		input {
+			width: 1.15em;
+			height: 1.15em;
+			margin: 0;
+			accent-color: var(--wp--preset--color--accent-2);
+
+			&:focus-visible {
+				outline: 2px solid currentcolor;
+				outline-offset: 2px;
+			}
+		}
+	}
+
+	&__input {
+		min-width: 0;
+		padding: 0.5em 0.75em;
+		border: 1px solid currentcolor;
+		border-radius: 6px;
+		font: inherit;
+		background-color: var(--wp--preset--color--base);
+		color: inherit;
+
+		&:focus-visible {
+			outline: 2px solid currentcolor;
+			outline-offset: 2px;
+		}
+	}
+
+	&__list {
+		display: grid;
+		margin: 0 0 var(--wp--preset--spacing--40);
+	}
+
+	&__row {
+		display: flex;
+		justify-content: space-between;
+		gap: var(--wp--preset--spacing--30);
+		padding-block: var(--wp--preset--spacing--20);
+		border-bottom: var(--loan-calculator-rule);
+
+		dd {
+			margin: 0;
+			font-weight: 600;
+			font-variant-numeric: tabular-nums;
+			text-align: end;
+		}
+
+		&[hidden] {
+			display: none;
+		}
+	}
+
+	// The first row answers "how much per month", so it gets the room.
+	&__list--headline &__row:first-child {
+		align-items: baseline;
+		font-size: var(--wp--preset--font-size--large);
+	}
+
+	&__note,
+	&__method-note,
+	&__notice {
+		margin: 0 0 var(--wp--preset--spacing--40);
+	}
+
+	&__share {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--wp--preset--spacing--30);
+	}
+
+	&__copy-status {
+		margin: 0;
+	}
+
+	// A wide table scrolls inside its own box on a phone instead of
+	// widening the page.
+	&__schedule-wrap {
+		overflow-x: auto;
+
+		&:focus-visible {
+			outline: 2px solid currentcolor;
+			outline-offset: 2px;
+		}
+	}
+
+	&__schedule {
+		width: 100%;
+		min-width: 36rem;
+		border-collapse: collapse;
+		font-variant-numeric: tabular-nums;
+
+		caption {
+			margin-bottom: var(--wp--preset--spacing--20);
+			font-weight: 600;
+			text-align: start;
+		}
+
+		th,
+		td {
+			padding: var(--wp--preset--spacing--20) var(--wp--preset--spacing--20);
+			border-bottom: var(--loan-calculator-rule);
+			text-align: end;
+			white-space: nowrap;
+		}
+
+		th:first-child {
+			padding-inline-start: 0;
+			text-align: start;
+		}
+
+		td:last-child,
+		th:last-child {
+			padding-inline-end: 0;
+		}
+
+		tbody th {
+			font-weight: inherit;
+		}
+	}
+
+	&__year-row td {
+		font-weight: 600;
+	}
+
+	&__month-row {
+		font-size: var(--wp--preset--font-size--small);
+
+		&[hidden] {
+			display: none;
+		}
+	}
+
+	&__toggle {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.4em;
+		padding: 0;
+		border: 0;
+		font: inherit;
+		font-weight: 600;
+		background: none;
+		color: inherit;
+		cursor: pointer;
+
+		// A chevron that turns when the year opens.
+		&::before {
+			content: "";
+			width: 0.45em;
+			height: 0.45em;
+			border-right: 2px solid currentcolor;
+			border-bottom: 2px solid currentcolor;
+			transform: rotate(-45deg);
+		}
+
+		&[aria-expanded="true"]::before {
+			transform: rotate(45deg);
+		}
+
+		&:focus-visible {
+			outline: 2px solid currentcolor;
+			outline-offset: 2px;
+		}
+
+		@media (prefers-reduced-motion: no-preference) {
+
+			&::before {
+				transition: transform 0.15s ease;
+			}
+		}
+	}
+}

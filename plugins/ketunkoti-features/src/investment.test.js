@@ -6,6 +6,7 @@
  */
 
 import {
+	calculateAnnualPercentageRate,
 	calculateAnnuityPayment,
 	calculateCashFlow,
 	calculateEquityReturn,
@@ -13,6 +14,7 @@ import {
 	calculateFirstYearLoan,
 	calculateLeveragedCashFlow,
 	calculateLeveragedEquityReturn,
+	calculateLoanSchedule,
 	formatCashFlow,
 	formatInterestRate,
 } from './investment';
@@ -341,5 +343,159 @@ describe( 'First-year loan per lyhennystapa, 2026-11-01', () => {
 		expect(
 			calculateFirstYearLoan( 63000, 0, 25, 'straight' ).payments
 		).toBeCloseTo( 2520, 2 );
+	} );
+} );
+
+/**
+ * Sums one column of a loan schedule.
+ *
+ * @param {Array<Object>} rows Schedule rows.
+ * @param {string}        key  Column.
+ * @return {number} Sum.
+ */
+const sum = ( rows, key ) =>
+	rows.reduce( ( total, row ) => total + row[ key ], 0 );
+
+describe( 'calculateLoanSchedule', () => {
+	test( 'annuity 150 000 €, 3,6 %, 25 years', () => {
+		const schedule = calculateLoanSchedule( 150000, 3.6, 25, 'annuity' );
+
+		expect( schedule ).toHaveLength( 300 );
+		expect( schedule[ 0 ].month ).toBe( 1 );
+		expect( schedule[ 0 ].payment ).toBeCloseTo( 759.0041, 4 );
+		expect( schedule[ 0 ].interest ).toBeCloseTo( 450, 6 );
+		expect( schedule[ 0 ].repayment ).toBeCloseTo( 309.0041, 4 );
+		expect( schedule[ 0 ].balance ).toBeCloseTo( 149690.9959, 4 );
+		expect( schedule[ 299 ].month ).toBe( 300 );
+		expect( schedule[ 299 ].balance ).toBe( 0 );
+		expect( sum( schedule, 'repayment' ) ).toBeCloseTo( 150000, 6 );
+		expect( sum( schedule, 'interest' ) ).toBeCloseTo( 77701.2206, 3 );
+	} );
+
+	test( 'straight 150 000 €, 3,6 %, 25 years', () => {
+		const schedule = calculateLoanSchedule( 150000, 3.6, 25, 'straight' );
+
+		expect( schedule[ 0 ].payment ).toBeCloseTo( 950, 6 );
+		expect( schedule[ 299 ].payment ).toBeCloseTo( 501.5, 6 );
+		expect( sum( schedule, 'interest' ) ).toBeCloseTo( 67725, 4 );
+		expect( schedule[ 299 ].balance ).toBe( 0 );
+	} );
+
+	test( 'OP check: 100 000 €, 4,15 %, 25 years', () => {
+		expect(
+			calculateLoanSchedule( 100000, 4.15, 25, 'annuity' )[ 0 ].payment
+		).toBeCloseTo( 536.1543, 4 );
+	} );
+
+	test.each( [ 'annuity', 'straight' ] )(
+		'0 %% rate, %s: payment 1000 every month',
+		( method ) => {
+			const schedule = calculateLoanSchedule( 12000, 0, 1, method );
+
+			expect( schedule ).toHaveLength( 12 );
+			schedule.forEach( ( row ) => {
+				expect( row.payment ).toBeCloseTo( 1000, 9 );
+				expect( row.interest ).toBe( 0 );
+			} );
+			expect( schedule[ 11 ].balance ).toBe( 0 );
+		}
+	);
+
+	test( 'vanishing rate stays finite', () => {
+		const schedule = calculateLoanSchedule( 12000, 1e-12, 1, 'annuity' );
+
+		expect( schedule[ 0 ].payment ).toBeCloseTo( 1000, 6 );
+		expect( schedule[ 11 ].balance ).toBe( 0 );
+	} );
+
+	test.each( [ 'annuity', 'straight' ] )(
+		'40 years, %s: 480 rows ending at 0',
+		( method ) => {
+			const schedule = calculateLoanSchedule( 150000, 3.6, 40, method );
+
+			expect( schedule ).toHaveLength( 480 );
+			expect( schedule[ 479 ].balance ).toBe( 0 );
+			expect( sum( schedule, 'repayment' ) ).toBeCloseTo( 150000, 6 );
+		}
+	);
+
+	test( 'no loan gives an empty schedule', () => {
+		expect( calculateLoanSchedule( 0, 3.6, 25, 'annuity' ) ).toEqual( [] );
+	} );
+
+	test( 'missing inputs give null', () => {
+		expect(
+			calculateLoanSchedule( 1000, null, 25, 'annuity' )
+		).toBeUndefined();
+		expect(
+			calculateLoanSchedule( 1000, undefined, 25, 'annuity' )
+		).toBeUndefined();
+		expect(
+			calculateLoanSchedule( 1000, 3.6, 0, 'annuity' )
+		).toBeUndefined();
+		expect(
+			calculateLoanSchedule( 1000, 3.6, 25, 'fixed' )
+		).toBeUndefined();
+	} );
+} );
+
+describe( 'calculateAnnualPercentageRate', () => {
+	const apr = (
+		loan,
+		rate,
+		years,
+		setupFee,
+		monthlyFee,
+		method = 'annuity'
+	) =>
+		calculateAnnualPercentageRate(
+			loan,
+			calculateLoanSchedule( loan, rate, years, method ),
+			setupFee,
+			monthlyFee
+		);
+
+	test( 'no fees equals the effective rate', () => {
+		expect( apr( 150000, 3.6, 25, 0, 0 ) ).toBeCloseTo( 3.66, 2 );
+	} );
+
+	test( 'defaults', () => {
+		expect( apr( 150000, 3.6, 25, 400, 5 ) ).toBeCloseTo( 3.7497, 3 );
+	} );
+
+	test( 'straight defaults', () => {
+		expect( apr( 150000, 3.6, 25, 400, 5, 'straight' ) ).toBeCloseTo(
+			3.7609,
+			3
+		);
+	} );
+
+	test( 'OP example', () => {
+		expect( apr( 170000, 3.891, 20, 680, 5 ) ).toBeCloseTo( 4.067, 2 );
+	} );
+
+	test( 'Danske example', () => {
+		expect( apr( 170000, 3.943, 25, 680, 2.7 ) ).toBeCloseTo( 4.0847, 3 );
+	} );
+
+	test( '0 % and no fees give 0', () => {
+		expect( apr( 12000, 0, 1, 0, 0 ) ).toBeCloseTo( 0, 6 );
+	} );
+
+	test( 'fee at least the loan gives null', () => {
+		expect( apr( 300, 3.6, 1, 400, 0 ) ).toBeUndefined();
+	} );
+
+	test( 'a rate beyond the search range gives undefined, not a pinned value', () => {
+		expect( apr( 401, 3.6, 1, 400, 0 ) ).toBeUndefined();
+		expect( apr( 150000, 1300, 25, 400, 5 ) ).toBeUndefined();
+	} );
+
+	test( 'a high but reasonable rate is still solved', () => {
+		expect( apr( 150000, 100, 25, 400, 5 ) ).toBeCloseTo( 162.05, 1 );
+	} );
+
+	test( 'empty schedule gives null', () => {
+		expect( calculateAnnualPercentageRate( 0, [], 0, 0 ) ).toBeUndefined();
 	} );
 } );

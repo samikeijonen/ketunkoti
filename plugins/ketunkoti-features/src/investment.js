@@ -228,6 +228,125 @@ export const calculateFirstYearLoan = (
 };
 
 /**
+ * Calculates a whole loan's repayment schedule, month by month.
+ *
+ * The JS twin of calculate_loan_schedule() in `includes/investment.php`;
+ * see there for the rules.
+ *
+ * @param {number}                loan              Loan in euros.
+ * @param {number|null|undefined} annualRatePercent Nominal annual rate, or null/undefined when not entered.
+ * @param {number}                years             Loan term in whole years.
+ * @param {string}                method            `annuity` or `straight`.
+ * @return {Array<{month: number, payment: number, repayment: number, interest: number, balance: number}>|undefined} Monthly rows, [] without a loan, or undefined when the inputs are not enough.
+ */
+export const calculateLoanSchedule = (
+	loan,
+	annualRatePercent,
+	years,
+	method
+) => {
+	if ( ! ( loan > 0 ) ) {
+		return [];
+	}
+
+	if (
+		null === annualRatePercent ||
+		undefined === annualRatePercent ||
+		! ( years >= 1 ) ||
+		! [ 'annuity', 'straight' ].includes( method )
+	) {
+		return undefined;
+	}
+
+	const months = years * 12;
+	const monthlyRate = annualRatePercent / 100 / 12;
+	// log1p() and expm1() keep a vanishingly small rate exact, where
+	// 1 − (1 + r)^−n would lose every digit.
+	const annuity =
+		0 === monthlyRate
+			? loan / months
+			: ( loan * monthlyRate ) /
+			  -Math.expm1( -months * Math.log1p( monthlyRate ) );
+	const rows = [];
+	let balance = loan;
+
+	for ( let month = 1; month <= months; month++ ) {
+		const interest = balance * monthlyRate;
+		let repayment =
+			'straight' === method ? loan / months : annuity - interest;
+
+		// The last month pays off whatever floating-point residue is left.
+		if ( month === months ) {
+			repayment = balance;
+		}
+
+		balance = month === months ? 0 : balance - repayment;
+		rows.push( {
+			month,
+			payment: repayment + interest,
+			repayment,
+			interest,
+			balance,
+		} );
+	}
+
+	return rows;
+};
+
+/**
+ * Calculates the todellinen vuosikorko (annual percentage rate) of a loan.
+ *
+ * The JS twin of calculate_annual_percentage_rate() in
+ * `includes/investment.php`; see there for the formula.
+ *
+ * @param {number}        loan       Loan in euros.
+ * @param {Array<Object>} schedule   Rows from calculateLoanSchedule().
+ * @param {number}        setupFee   One-off toimitusmaksu in euros.
+ * @param {number}        monthlyFee Fees per monthly payment in euros.
+ * @return {number|undefined} Percent, or undefined when the loan minus the fee is not positive, there is no schedule or the monthly rate would exceed 100 %.
+ */
+export const calculateAnnualPercentageRate = (
+	loan,
+	schedule,
+	setupFee,
+	monthlyFee
+) => {
+	const net = loan - setupFee;
+
+	if ( ! ( net > 0 ) || ! schedule?.length ) {
+		return undefined;
+	}
+
+	const presentValue = ( rate ) =>
+		schedule.reduce(
+			( total, row ) =>
+				total +
+				( row.payment + monthlyFee ) / Math.pow( 1 + rate, row.month ),
+			0
+		) - net;
+
+	// Above 100 % a month there is no meaningful answer to show.
+	if ( presentValue( 1 ) > 0 ) {
+		return undefined;
+	}
+
+	let low = 0;
+	let high = 1;
+
+	for ( let step = 0; step < 200; step++ ) {
+		const middle = ( low + high ) / 2;
+
+		if ( presentValue( middle ) > 0 ) {
+			low = middle;
+		} else {
+			high = middle;
+		}
+	}
+
+	return ( Math.pow( 1 + ( low + high ) / 2, 12 ) - 1 ) * 100;
+};
+
+/**
  * Calculates the monthly cash flow with the investor's own bank loan.
  *
  * @param {number} rent        Vuokra in euros per month.

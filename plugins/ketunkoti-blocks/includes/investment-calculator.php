@@ -88,43 +88,14 @@ const INVESTMENT_QUERY_METHODS = [
 /**
  * Returns the calculator's fields from a shared link's URL parameters.
  *
- * The PHP twin of toQueryParams() in `url.js`. Starts from the defaults and
- * takes every parameter that is valid: a number (comma or dot decimal) or an
- * empty value for the number fields, one of the three Finnish lyhennystapa
- * names for `tapa`. Anything else keeps the default, so a mangled link still
- * shows a working calculator.
+ * The PHP twin of toQueryParams() in `url.js`; the rules are in
+ * get_fields_from_query().
  *
  * @param array $query URL parameters, unslashed, for example from $_GET.
  * @return array<string, string> Field name => value, as get_investment_defaults().
  */
 function get_investment_fields_from_query( array $query ): array {
-	$fields = get_investment_defaults();
-
-	foreach ( INVESTMENT_QUERY_KEYS as $field => $param ) {
-		if ( ! isset( $query[ $param ] ) || ! is_string( $query[ $param ] ) ) {
-			continue;
-		}
-
-		$value = trim( $query[ $param ] );
-
-		if ( 'method' === $field ) {
-			$fields['method'] = INVESTMENT_QUERY_METHODS[ $value ] ?? $fields['method'];
-			continue;
-		}
-
-		if ( '' === $value ) {
-			$fields[ $field ] = '';
-			continue;
-		}
-
-		$number = parse_decimal( $value );
-
-		if ( null !== $number && is_finite( $number ) ) {
-			$fields[ $field ] = format_field_number( $number );
-		}
-	}
-
-	return $fields;
+	return get_fields_from_query( $query, get_investment_defaults(), INVESTMENT_QUERY_KEYS, INVESTMENT_QUERY_METHODS );
 }
 
 /**
