@@ -7,6 +7,8 @@
  * the link is opened, so a copied URL shows the same calculation.
  */
 
+import { buildUrlWithParams, toQueryPairs } from '../../shared/share-url';
+
 /**
  * Field name => URL parameter, in the order the parameters are written.
  */
@@ -44,12 +46,7 @@ export const METHOD_QUERY_VALUES = {
  * @return {Array<[string, string]>} Parameter name and value pairs.
  */
 export const toQueryParams = ( fields ) =>
-	Object.entries( QUERY_KEYS ).map( ( [ field, param ] ) => [
-		param,
-		'method' === field
-			? METHOD_QUERY_VALUES[ fields.method ] ?? ''
-			: String( fields[ field ] ?? '' ),
-	] );
+	toQueryPairs( fields, QUERY_KEYS, METHOD_QUERY_VALUES );
 
 /**
  * Builds the shareable link for the current fields.
@@ -61,13 +58,5 @@ export const toQueryParams = ( fields ) =>
  * @param {Object} fields Typed values, keys as in QUERY_KEYS.
  * @return {string} The link.
  */
-export const buildShareUrl = ( href, fields ) => {
-	const url = new URL( href );
-
-	toQueryParams( fields ).forEach( ( [ key, value ] ) =>
-		url.searchParams.set( key, value )
-	);
-	url.hash = '';
-
-	return url.toString();
-};
+export const buildShareUrl = ( href, fields ) =>
+	buildUrlWithParams( href, toQueryParams( fields ) );

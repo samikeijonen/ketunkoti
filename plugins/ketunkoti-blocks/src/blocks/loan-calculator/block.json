@@ -1,0 +1,22 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/block.json",
+	"apiVersion": 3,
+	"name": "ketunkoti/loan-calculator",
+	"version": "1.0.0",
+	"title": "Lainalaskuri",
+	"category": "ketunkoti",
+	"icon": "calculator",
+	"description": "Laskuri, joka näyttää lainan kuukausierän, kokonaiskustannuksen pankin kuluineen, todellisen vuosikoron ja koko maksusuunnitelman.",
+	"keywords": [ "laina", "asuntolaina", "kuukausierä", "laskuri" ],
+	"textdomain": "ketunkoti-blocks",
+	"example": {},
+	"supports": {
+		"html": false,
+		"interactivity": true,
+		"align": [ "wide" ]
+	},
+	"editorScript": "file:./index.js",
+	"style": "file:./style-index.css",
+	"viewScriptModule": "file:./view.js",
+	"render": "file:./render.php"
+}

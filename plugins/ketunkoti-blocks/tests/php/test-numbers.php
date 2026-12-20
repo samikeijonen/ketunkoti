@@ -48,6 +48,9 @@ check( 'per square metre and month', "22,69\u{00A0}€/m²/kk", format_euros( 22
 check( 'per square metre', "3\u{00A0}462\u{00A0}€/m²", format_euros( 3461.54, 0, '/m²' ) );
 check( 'missing', '—', format_euros( null ) );
 check( 'not finite', '—', format_euros( INF ) );
+check( 'half cent just below the boundary rounds up', "34\u{00A0}848,23\u{00A0}€", format_euros( 34848.22499999999, 2 ) );
+check( 'half euro rounds up', "8\u{00A0}158\u{00A0}€", format_euros( 8157.5 ) );
+check( 'tiny negative rounds to a plain zero', "0,00\u{00A0}€", format_euros( -0.001, 2 ) );
 
 if ( $GLOBALS['ketunkoti_blocks_test_failures'] > 0 ) {
 	echo $GLOBALS['ketunkoti_blocks_test_failures'], ' check(s) failed.', PHP_EOL;

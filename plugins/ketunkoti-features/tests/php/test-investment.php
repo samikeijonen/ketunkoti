@@ -16,6 +16,7 @@
 
 namespace Ketunkoti\Tests;
 
+use function Ketunkoti\calculate_annual_percentage_rate;
 use function Ketunkoti\calculate_annuity_payment;
 use function Ketunkoti\calculate_cash_flow;
 use function Ketunkoti\calculate_equity_return;
@@ -23,6 +24,7 @@ use function Ketunkoti\calculate_first_year_interest;
 use function Ketunkoti\calculate_first_year_loan;
 use function Ketunkoti\calculate_leveraged_cash_flow;
 use function Ketunkoti\calculate_leveraged_equity_return;
+use function Ketunkoti\calculate_loan_schedule;
 use function Ketunkoti\calculate_rental_yield;
 use function Ketunkoti\format_cash_flow;
 use function Ketunkoti\format_interest_rate;
@@ -211,6 +213,63 @@ check( 'loan short term', null, calculate_first_year_loan( 63000, 3.8, 0.5, 'ann
 check( 'loan no rate', null, calculate_first_year_loan( 63000, null, 25, 'annuity' ) );
 check( 'loan unknown method', null, calculate_first_year_loan( 63000, 3.8, 25, 'bullet' ) );
 check( 'loan zero rate straight', 2520.0, calculate_first_year_loan( 63000, 0.0, 25, 'straight' )['payments'] );
+
+// Loan schedule and todellinen vuosikorko; mirrors investment.test.js.
+$ketunkoti_sum = static fn( array $rows, string $key ): float => array_sum( array_column( $rows, $key ) );
+
+$s = calculate_loan_schedule( 150000, 3.6, 25, 'annuity' );
+check( 'schedule annuity rows', 300, count( $s ) );
+check( 'schedule annuity first month', 1, $s[0]['month'] );
+check( 'schedule annuity payment', 759.0, $s[0]['payment'] );
+check( 'schedule annuity interest', 450.0, $s[0]['interest'] );
+check( 'schedule annuity repayment', 309.0, $s[0]['repayment'] );
+check( 'schedule annuity balance', 149690.996, $s[0]['balance'] );
+check( 'schedule annuity last month', 300, $s[299]['month'] );
+check( 'schedule annuity ends at 0', 0.0, $s[299]['balance'] );
+check( 'schedule annuity repayments', 150000.0, $ketunkoti_sum( $s, 'repayment' ) );
+check( 'schedule annuity interest total', 77701.22, $ketunkoti_sum( $s, 'interest' ) );
+
+$s = calculate_loan_schedule( 150000, 3.6, 25, 'straight' );
+check( 'schedule straight first', 950.0, $s[0]['payment'] );
+check( 'schedule straight last', 501.5, $s[299]['payment'] );
+check( 'schedule straight interest total', 67725.0, $ketunkoti_sum( $s, 'interest' ) );
+check( 'schedule straight ends at 0', 0.0, $s[299]['balance'] );
+
+check( 'schedule OP check', 536.15, calculate_loan_schedule( 100000, 4.15, 25, 'annuity' )[0]['payment'] );
+
+foreach ( [ 'annuity', 'straight' ] as $ketunkoti_method ) {
+	$s = calculate_loan_schedule( 12000, 0.0, 1, $ketunkoti_method );
+	check( "schedule zero rate $ketunkoti_method rows", 12, count( $s ) );
+	check( "schedule zero rate $ketunkoti_method payments", true, 12 === count( array_filter( $s, static fn( $row ) => abs( $row['payment'] - 1000 ) < 1e-9 && 0.0 === (float) $row['interest'] ) ) );
+	check( "schedule zero rate $ketunkoti_method ends at 0", 0.0, $s[11]['balance'] );
+
+	$s = calculate_loan_schedule( 150000, 3.6, 40, $ketunkoti_method );
+	check( "schedule 40 years $ketunkoti_method rows", 480, count( $s ) );
+	check( "schedule 40 years $ketunkoti_method ends at 0", 0.0, $s[479]['balance'] );
+	check( "schedule 40 years $ketunkoti_method repayments", 150000.0, $ketunkoti_sum( $s, 'repayment' ) );
+}
+
+$s = calculate_loan_schedule( 12000, 1e-12, 1, 'annuity' );
+check( 'schedule vanishing rate', 1000.0, $s[0]['payment'] );
+check( 'schedule vanishing rate ends at 0', 0.0, $s[11]['balance'] );
+check( 'schedule no loan', [], calculate_loan_schedule( 0, 3.6, 25, 'annuity' ) );
+check( 'schedule no rate', null, calculate_loan_schedule( 1000, null, 25, 'annuity' ) );
+check( 'schedule no years', null, calculate_loan_schedule( 1000, 3.6, 0, 'annuity' ) );
+check( 'schedule unknown method', null, calculate_loan_schedule( 1000, 3.6, 25, 'fixed' ) );
+
+$ketunkoti_apr = static fn( float $loan, float $rate, int $years, float $fee, float $monthly, string $method = 'annuity' ): ?float => calculate_annual_percentage_rate( $loan, calculate_loan_schedule( $loan, $rate, $years, $method ), $fee, $monthly );
+
+check( 'apr no fees', 3.66, $ketunkoti_apr( 150000, 3.6, 25, 0, 0 ) );
+check( 'apr defaults', 3.75, $ketunkoti_apr( 150000, 3.6, 25, 400, 5 ) );
+check( 'apr straight defaults', 3.76, $ketunkoti_apr( 150000, 3.6, 25, 400, 5, 'straight' ) );
+check( 'apr OP example', 4.07, $ketunkoti_apr( 170000, 3.891, 20, 680, 5 ) );
+check( 'apr Danske example', 4.08, $ketunkoti_apr( 170000, 3.943, 25, 680, 2.7 ) );
+check( 'apr zero', 0.0, $ketunkoti_apr( 12000, 0.0, 1, 0, 0 ) );
+check( 'apr fee over loan', null, $ketunkoti_apr( 300, 3.6, 1, 400, 0 ) );
+check( 'apr beyond range: tiny net', null, $ketunkoti_apr( 401, 3.6, 1, 400, 0 ) );
+check( 'apr beyond range: absurd rate', null, $ketunkoti_apr( 150000, 1300, 25, 400, 5 ) );
+check( 'apr high rate solved', true, abs( $ketunkoti_apr( 150000, 100, 25, 400, 5 ) - 162.05 ) < 0.05 );
+check( 'apr empty schedule', null, calculate_annual_percentage_rate( 0, [], 0, 0 ) );
 
 if ( $GLOBALS['ketunkoti_test_failures'] > 0 ) {
 	echo $GLOBALS['ketunkoti_test_failures'], ' check(s) failed.', PHP_EOL;
