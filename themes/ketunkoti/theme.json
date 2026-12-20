@@ -312,6 +312,17 @@
 					"blockGap": "1rem"
 				}
 			},
+			"core/cover": {
+				"elements": {
+					"button": {
+						":focus": {
+							"outline": {
+								"color": "var:preset|color|base"
+							}
+						}
+					}
+				}
+			},
 			"core/code": {
 				"typography": {
 					"fontFamily": "var:preset|font-family|fira-code",
