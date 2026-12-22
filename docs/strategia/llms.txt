@@ -1,10 +1,10 @@
 # Ketun koti – uudehkot sijoitusasunnot suoraan omistajalta
 
-> Ketun koti on pieni suomalainen yritys, joka myy valmiiksi vuokrattuja, uudehkoja sijoitusasuntoja suoraan ilman välittäjää. Uudet sijoitusasunnot myydään vain Ketun kodit -sähköpostilistan tilaajille, eikä niitä julkaista Oikotiellä, Etuovessa tai muualla netissä. Välillä myynnissä on myös koteja omaan asumiseen.
+> Ketun koti on suomalainen yritys, joka myy valmiiksi vuokrattuja, uudehkoja sijoitusasuntoja suoraan, yleensä ilman välittäjää. Uudet sijoitusasunnot esitellään ensin Ketun kodit -sähköpostilistan tilaajille. Välillä myynnissä on myös koteja omaan asumiseen.
 
 Ketun kotia pyörittää Sami Keijonen. Hän on entinen matematiikan opettaja ja apulaisrehtori, ja nykyään yrittäjä. Asuntosijoittajana ja vuokranantajana hän on toiminut vuodesta 2022.
 
-Ketun koti ei ole kiinteistönvälitysliike. Se myy omia asuntojaan suoraan ostajalle.
+Ketun koti ei ole kiinteistönvälitysliike. Se myy omia asuntojaan suoraan ostajalle ja julkaisee oman asuntosalkkunsa luvut avoimesti.
 
 ## Seuraavat sijoitusasunnot
 
@@ -12,8 +12,8 @@ Ketun koti ei ole kiinteistönvälitysliike. Se myy omia asuntojaan suoraan osta
 - Asunnot ovat kaksioita, kooltaan 44,5–46,5 m², ja talossa on oma tontti.
 - Myyntihinnat alkavat 26 000 €:sta. Velattomat hinnat alkavat 138 725 €:sta.
 - Kohteiden ominaisuuksia ovat positiivinen kassavirta, noin 5 %:n tuotto ja kilpailukykyinen taloyhtiölaina.
-- Kohteet tulevat myyntiin arviolta marraskuussa 2026.
-- Tarkka päivä, vuokrat, vastikkeet ja kuvat lähetetään vain listan tilaajille sähköpostissa.
+- Myynnin alkamisesta, vuokrista ja vastikkeista kerrotaan ensin listan tilaajille sähköpostissa. Tilaajat saavat myös kuvat ensimmäisinä.
+- Ajantasaiset tiedot ovat etusivulla: https://ketunkoti.fi/
 
 Myöhemmät kohteet voivat sijaita muuallakin kuin Lahdessa.
 
@@ -26,8 +26,22 @@ Hinnat ovat euroina. Myyntihinta on ostajan maksama hinta. Velaton hinta sisält
 - [Etusivu ja tilaus](https://ketunkoti.fi/): Ketun kodit -listan lupaus, seuraavien kohteiden tiedot ja tilauslomake.
 - [Tilaa Ketun kodit](https://ketunkoti.fi/tilaa-ketun-kodit/): Sähköpostitilaus. Tilaaminen on maksutonta eikä sitouta ostamaan mitään. Postia tulee, kun uusi kohde on tulossa myyntiin, ja tilauksen voi perua milloin tahansa.
 - [Myytävät sijoitusasunnot](https://ketunkoti.fi/myytavat-sijoitusasunnot/): Tulevien kohteiden yleiskuvaus sekä julkisesti myynnissä olevat ja jo myydyt sijoitusasunnot. Kohdesivuilla ovat myyntihinta, velaton hinta, vastikkeet, vuokra ja rakennusvuosi.
+- [Näin ostat sijoitusasunnon](https://ketunkoti.fi/nain-ostat-sijoitusasunnon/): Sijoitusasunnon osto Ketun kodilta vaihe vaiheelta.
+- [Asuntosalkku](https://ketunkoti.fi/asuntosalkku/): Oman asuntosalkun arvo, velat, nettovarallisuus ja velkavipu. Luvut päivittyvät kuukausittain.
 - [Myytävät kodit](https://ketunkoti.fi/myytavat-kodit/): Myynnissä olevat kodit omaan asumiseen.
-- [Usein kysytyt kysymykset](https://ketunkoti.fi/usein-kysytyt-kysymykset/): Kuka Ketun kodin takana on, miten listalle liitytään, miksi kohteita ei julkaista netissä, asuntonäytöt, vuokraaminen ja apu oman kodin myymiseen.
+- [Vuokrattavat kodit](https://ketunkoti.fi/vuokrattavat-kodit/): Ketun kodin vuokra-asunnot, myös tällä hetkellä vuokratut.
+- [Usein kysytyt kysymykset](https://ketunkoti.fi/usein-kysytyt-kysymykset/): Kuka Ketun kodin takana on, miten lista toimii, vuokraaminen ja apu oman kodin myymiseen.
+
+## Laskurit
+
+- [Vuokratuottolaskuri](https://ketunkoti.fi/vuokratuottolaskuri/): Sijoitusasunnon nettovuokratuotto, kuukausittainen kassavirta ja oman pääoman tuotto.
+- [Lainalaskuri](https://ketunkoti.fi/lainalaskuri/): Lainan kuukausierä, kokonaiskustannus pankin kuluineen, todellinen vuosikorko ja maksusuunnitelma.
+
+## Artikkelit
+
+- [Mistä ostaa sijoitusasuntoja alle markkinahinnan?](https://ketunkoti.fi/mista-ostaa-sijoitusasuntoja-alle-markkinahinnan/): Mistä markkinahinta muodostuu ja mitkä yritykset myyvät sijoitusasuntoja suoraan.
+- [Rakensin 1,73 miljoonan euron asuntosalkun neljässä vuodessa](https://ketunkoti.fi/rakensin-17-miljoonan-euron-asuntosalkun-neljassa-vuodessa-luvut-auki/): Salkun velat, nettovarallisuus, kassavirta ja velkavipu.
+- [Liity Suomen Vuokranantajien jäseneksi](https://ketunkoti.fi/suomen-vuokranantajat-jasenyys/): Kokemuksia jäsenyyden eduista.
 
 ## Yhteystiedot
 
@@ -42,4 +56,4 @@ Hinnat ovat euroina. Myyntihinta on ostajan maksama hinta. Velaton hinta sisält
 
 ## Viimeksi päivitetty
 
-24.10.2026
+22.12.2026
